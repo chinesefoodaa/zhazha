@@ -151,9 +151,6 @@
           <button id="btnDeleteDay" type="button" class="px-2.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-semibold text-xs active:scale-95 transition">
             删除本日
           </button>
-          <button id="btnAddEx" type="button" class="px-3 py-2 rounded-xl bg-emerald-400 text-slate-950 font-bold text-xs hover:bg-emerald-300 active:scale-95 transition">
-            + 加动作
-          </button>
         </div>
       </section>
       <section id="exerciseList" class="space-y-3"></section>
@@ -208,6 +205,15 @@
 
   </main>
 
+  <div id="dayActionBar" class="fixed inset-x-0 bottom-0 z-30 hidden border-t border-white/10 bg-[#0B0D10]/90 backdrop-blur-md" style="padding-bottom: env(safe-area-inset-bottom, 0px)">
+    <div class="max-w-3xl mx-auto px-4 py-2 flex items-center justify-between gap-3">
+      <span class="text-xs font-semibold text-slate-400">训练动作</span>
+      <button id="btnAddEx" type="button" class="px-5 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-bold text-xs hover:bg-emerald-300 active:scale-95 transition">
+        + 加动作
+      </button>
+    </div>
+  </div>
+
   <!-- 轻提示 Toast -->
   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
@@ -232,7 +238,7 @@
           <div id="exPresetList" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 rounded-xl bg-[#0B0D10] border border-white/10"></div>
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">动作名称（可直接点选上方，或输入新动作加入库）</label>
+          <label id="exNameLabel" class="block text-xs text-slate-400 mb-1">动作名称（可直接点选上方，或输入新动作加入库）</label>
           <input id="inputExName" type="text" placeholder="点击上方历史动作，或输入新动作名称" class="w-full px-3 py-2 rounded-xl bg-[#0B0D10] border border-white/15 text-white focus:outline-none focus:border-emerald-400" />
         </div>
         <div class="grid grid-cols-3 gap-2.5">
@@ -331,10 +337,14 @@
     let cloudCoachPlans = [];
     let cloudCoachAssignments = [];
     let cloudMemberAssignments = [];
+    let openDeletePlanId = null;
     let planDraftItems = [];
+    let planDraftDays = ['训练日 1'];
+    let selectedPlanDraftDay = '训练日 1';
     let planDraftTitle = '';
     let planDraftDescription = '';
     let cloudLoadVersion = 0;
+    let cloudPlanExerciseMode = false;
     const EXERCISE_NAME_ALIASES = new Map([
       ['剪刀机—单边', '剪刀机—单侧'],
       ['站立磕头', '站姿磕头'],
@@ -636,6 +646,8 @@
       const el = document.getElementById('toast');
       if (!el) return;
       el.textContent = msg;
+      el.classList.toggle('bottom-16', currentView === 'day');
+      el.classList.toggle('bottom-6', currentView !== 'day');
       el.classList.remove('opacity-0');
       el.classList.add('opacity-100');
       clearTimeout(toastTimer);
@@ -693,19 +705,30 @@
         date: s.date,
         vol: s.exercises.reduce((a, e) => a + calcExerciseVolume(e), 0)
       }));
-      document.getElementById('homeVolumeChart').innerHTML = buildLineChartSVG(points, '#34d399', 'kg');
+      document.getElementById('homeVolumeChart').innerHTML = buildLineChartSVG(points, '#34d399', 'kg', true);
     }
 
     // 通用简洁 SVG 折线图生成器
-    function buildLineChartSVG(points, color = '#34d399', unit = '') {
+    function buildLineChartSVG(points, color = '#34d399', unit = '', showYAxis = false) {
       if (!points || points.length === 0) {
         return `<div class="h-full flex items-center justify-center text-xs text-slate-500">暂无数据</div>`;
       }
-      const w = 360, h = 130, padX = 24, padY = 20;
+      const w = 360, h = 130, padX = showYAxis ? 50 : 24, padY = 20;
       const vals = points.map(p => p.vol);
-      const maxV = Math.max(...vals, 1);
+      const peakV = Math.max(...vals, 1);
       const minV = Math.min(...vals, 0);
-      const range = maxV - minV || 1;
+      let axisMax = peakV;
+      let yTicks = [];
+      if (showYAxis) {
+        const stepSize = peakV / 5;
+        const magnitude = 10 ** Math.floor(Math.log10(stepSize || 1));
+        const fraction = stepSize / magnitude;
+        const niceFraction = [1, 2, 2.5, 5, 10].find(value => value >= fraction) || 10;
+        const tickStep = niceFraction * magnitude;
+        axisMax = Math.ceil(peakV / tickStep) * tickStep;
+        yTicks = Array.from({ length: Math.round(axisMax / tickStep) + 1 }, (_, index) => index * tickStep);
+      }
+      const range = axisMax - minV || 1;
       const getX = i => points.length === 1 ? w / 2 : padX + (i / (points.length - 1)) * (w - padX * 2);
       const getY = v => h - padY - ((v - minV) / range) * (h - padY * 2);
 
@@ -721,6 +744,15 @@
         `;
       }).join('');
 
+      const yAxis = showYAxis ? yTicks.map(value => {
+        const y = getY(value).toFixed(1);
+        const label = `${Number(value.toPrecision(3)).toLocaleString()} ${unit}`;
+        return `
+          <line x1="${padX}" y1="${y}" x2="${w - padX}" y2="${y}" stroke="#475569" stroke-opacity="0.35" stroke-dasharray="2 3" />
+          <text x="${padX - 6}" y="${(Number(y) + 3).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="8">${label}</text>
+        `;
+      }).join('') : '';
+
       return `
         <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible">
           <defs>
@@ -729,10 +761,11 @@
               <stop offset="100%" stop-color="${color}" stop-opacity="0" />
             </linearGradient>
           </defs>
+          ${yAxis}
           <path d="${areaPath}" fill="url(#grad_${color.replace('#','')})" />
           <path d="${linePath}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
           ${dots}
-          <text x="${padX}" y="12" fill="#94a3b8" font-size="9">峰值 ${Math.round(maxV).toLocaleString()} ${unit}</text>
+          <text x="${padX}" y="12" fill="#94a3b8" font-size="9">峰值 ${Math.round(peakV).toLocaleString()} ${unit}</text>
         </svg>
       `;
     }
@@ -1124,12 +1157,17 @@
       const analyticsView = document.getElementById('analyticsView');
       const libraryView = document.getElementById('libraryView');
       const plansView = document.getElementById('plansView');
+      const dayActionBar = document.getElementById('dayActionBar');
 
       homeView.classList.toggle('hidden', currentView !== 'home');
       dayView.classList.toggle('hidden', currentView !== 'day');
       analyticsView.classList.toggle('hidden', currentView !== 'analytics');
       libraryView.classList.toggle('hidden', currentView !== 'library');
       plansView.classList.toggle('hidden', currentView !== 'plans');
+      dayActionBar.classList.toggle('hidden', currentView !== 'day');
+      document.body.style.paddingBottom = currentView === 'day'
+        ? 'calc(3.5rem + env(safe-area-inset-bottom, 0px))'
+        : '';
 
       renderDateBar();
       if (currentView === 'home') {
@@ -1253,7 +1291,10 @@
         ? cloudCoachPlans.map(plan => {
           const items = plan.items || [];
           const assignments = cloudCoachAssignments.filter(assignment => assignment.plan_id === plan.id);
-          return `<article class="card-glass rounded-2xl p-4 space-y-3">
+          const deleteRevealed = openDeletePlanId === plan.id;
+          return `<div data-plan-swipe="${escapeCloudHtml(plan.id)}" class="relative overflow-hidden rounded-2xl">
+            <button type="button" data-delete-cloud-plan="${escapeCloudHtml(plan.id)}" aria-label="删除计划 ${escapeCloudHtml(plan.title)}" aria-hidden="${!deleteRevealed}" tabindex="${deleteRevealed ? '0' : '-1'}" ${deleteRevealed ? '' : 'disabled'} class="absolute inset-y-0 right-0 flex w-20 items-center justify-center rounded-r-2xl bg-rose-500 text-xs font-bold text-white">删除</button>
+            <article data-plan-card class="card-glass relative rounded-2xl p-4 space-y-3 transition-transform duration-200 ease-out ${deleteRevealed ? '-translate-x-20' : 'translate-x-0'}" style="touch-action: pan-y">
             <div>
               <h4 class="text-sm font-extrabold text-white">${escapeCloudHtml(plan.title)}</h4>
               ${plan.description ? `<p class="mt-1 whitespace-pre-wrap text-xs text-slate-400">${escapeCloudHtml(plan.description)}</p>` : ''}
@@ -1266,7 +1307,8 @@
             </div>
             ${assignments.length ? `<div class="space-y-1 border-t border-white/10 pt-2">${assignments.map(assignment => `
               <p class="text-[11px] text-slate-400">${escapeCloudHtml(assignment.email || '未知邮箱')} · 已完成 ${assignment.completed_count}/${items.length} 项</p>`).join('')}</div>` : ''}
-          </article>`;
+            </article>
+          </div>`;
         }).join('')
         : '<p class="text-xs text-slate-500">还没有创建计划。</p>';
 
@@ -1278,19 +1320,15 @@
           </div>
           <label class="block space-y-1"><span class="text-xs text-slate-400">计划名称</span><input id="planDraftTitle" value="${escapeCloudHtml(planDraftTitle)}" maxlength="120" class="w-full rounded-xl bg-[#0B0D10] border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400"></label>
           <label class="block space-y-1"><span class="text-xs text-slate-400">计划说明</span><textarea id="planDraftDescription" rows="2" maxlength="1000" class="w-full rounded-xl bg-[#0B0D10] border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400">${escapeCloudHtml(planDraftDescription)}</textarea></label>
-          <form id="planItemForm" class="space-y-2 rounded-xl border border-white/10 bg-white/[0.025] p-3">
-            <p class="text-xs font-semibold text-slate-300">添加一个训练动作</p>
-            <div class="grid grid-cols-2 gap-2">
-              <input name="day_label" placeholder="训练日，如：周一" maxlength="80" class="rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
-              <input name="exercise_name" required placeholder="动作名称" maxlength="120" class="rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
-              <input name="muscle" placeholder="训练部位" maxlength="80" class="rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
-              <input name="notes" placeholder="备注（可选）" maxlength="500" class="rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
-              <input name="sets" type="number" min="1" max="100" value="4" required placeholder="组数" class="rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
-              <input name="reps" type="number" min="1" max="1000" value="10" required placeholder="次数" class="rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
-              <input name="target_weight" type="number" min="0" step="0.5" placeholder="目标重量 kg（可选）" class="col-span-2 rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
+          <div class="space-y-2 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+            <p class="text-xs font-semibold text-slate-300">选择训练日</p>
+            <div class="flex flex-wrap gap-1.5">
+              ${planDraftDays.map(day => `<button type="button" data-select-plan-day="${escapeCloudHtml(day)}" class="rounded-lg border px-3 py-1.5 text-xs font-semibold ${day === selectedPlanDraftDay ? 'border-sky-300 bg-sky-400 text-slate-950' : 'border-white/10 bg-[#0B0D10] text-slate-300'}">${escapeCloudHtml(day)}</button>`).join('')}
+              <button id="btnAddPlanDay" type="button" class="rounded-lg border border-dashed border-white/20 px-3 py-1.5 text-xs font-semibold text-slate-300">+ 新训练日</button>
             </div>
-            <button type="submit" class="rounded-xl bg-white/[0.08] px-3 py-2 text-xs font-semibold text-slate-200">添加到计划</button>
-          </form>
+            <p class="text-[11px] text-slate-400">当前训练日：${escapeCloudHtml(selectedPlanDraftDay)}</p>
+            <button id="btnAddPlanExercise" type="button" class="rounded-xl bg-emerald-400 px-3 py-2 text-xs font-bold text-slate-950">+ 添加动作</button>
+          </div>
           ${draftItems}
           <button id="btnCreateCloudPlan" type="button" class="w-full rounded-xl bg-sky-400 px-4 py-2.5 text-xs font-bold text-slate-950">保存训练计划</button>
         </section>
@@ -1338,21 +1376,19 @@
       root.querySelector('#planDraftDescription')?.addEventListener('input', event => {
         planDraftDescription = event.target.value;
       });
-      root.querySelector('#planItemForm')?.addEventListener('submit', event => {
-        event.preventDefault();
-        const formData = new FormData(event.currentTarget);
-        const targetWeight = formData.get('target_weight');
-        planDraftItems.push({
-          day_label: String(formData.get('day_label') || '').trim(),
-          exercise_name: String(formData.get('exercise_name') || '').trim(),
-          muscle: String(formData.get('muscle') || '').trim(),
-          notes: String(formData.get('notes') || '').trim(),
-          sets: Number(formData.get('sets')),
-          reps: Number(formData.get('reps')),
-          target_weight: targetWeight === '' ? null : Number(targetWeight)
+      root.querySelectorAll('[data-select-plan-day]').forEach(button => {
+        button.addEventListener('click', () => {
+          selectedPlanDraftDay = button.dataset.selectPlanDay;
+          renderCloudPlans();
         });
+      });
+      root.querySelector('#btnAddPlanDay')?.addEventListener('click', () => {
+        const nextDay = `训练日 ${planDraftDays.length + 1}`;
+        planDraftDays.push(nextDay);
+        selectedPlanDraftDay = nextDay;
         renderCloudPlans();
       });
+      root.querySelector('#btnAddPlanExercise')?.addEventListener('click', openPlanExerciseModal);
       root.querySelectorAll('[data-remove-plan-item]').forEach(button => {
         button.addEventListener('click', () => {
           planDraftItems.splice(Number(button.dataset.removePlanItem), 1);
@@ -1362,6 +1398,34 @@
       root.querySelector('#btnCreateCloudPlan')?.addEventListener('click', createCloudPlan);
       root.querySelectorAll('[data-assign-plan]').forEach(button => {
         button.addEventListener('click', () => assignCloudPlan(button.dataset.assignPlan, button));
+      });
+      root.querySelectorAll('[data-plan-swipe]').forEach(wrapper => {
+        const card = wrapper.querySelector('[data-plan-card]');
+        const planId = wrapper.dataset.planSwipe;
+        let pointerStart = null;
+        card.addEventListener('pointerdown', event => {
+          if (event.target.closest('button, input, textarea, select')) return;
+          pointerStart = { x: event.clientX, y: event.clientY };
+        });
+        card.addEventListener('pointerup', event => {
+          if (!pointerStart) return;
+          const deltaX = event.clientX - pointerStart.x;
+          const deltaY = event.clientY - pointerStart.y;
+          pointerStart = null;
+          if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
+          if (deltaX < 0) {
+            openDeletePlanId = planId;
+          } else if (openDeletePlanId === planId) {
+            openDeletePlanId = null;
+          }
+          renderCloudPlans();
+        });
+        card.addEventListener('pointercancel', () => {
+          pointerStart = null;
+        });
+      });
+      root.querySelectorAll('[data-delete-cloud-plan]').forEach(button => {
+        button.addEventListener('click', () => deleteCloudPlan(button.dataset.deleteCloudPlan, button));
       });
       root.querySelectorAll('[data-toggle-completion]').forEach(button => {
         button.addEventListener('click', () => toggleCloudPlanCompletion(button));
@@ -1527,6 +1591,8 @@
         planDraftTitle = '';
         planDraftDescription = '';
         planDraftItems = [];
+        planDraftDays = ['训练日 1'];
+        selectedPlanDraftDay = '训练日 1';
         await refreshCloudAccount();
         cloudMessage = '训练计划已保存。';
         renderCloudPlans();
@@ -1564,6 +1630,24 @@
         renderCloudPlans();
       } catch (error) {
         cloudMessage = `分配失败：${error.message}`;
+        renderCloudPlans();
+      }
+    }
+
+    async function deleteCloudPlan(planId, button) {
+      const plan = cloudCoachPlans.find(item => item.id === planId);
+      if (!plan) return;
+      if (!window.confirm(`确定删除“${plan.title}”吗？该计划的分配和打卡记录也会一并删除，且无法恢复。`)) return;
+      button.disabled = true;
+      try {
+        const { error } = await cloudClient.from('workout_plans').delete().eq('id', planId);
+        if (error) throw new Error(error.message);
+        openDeletePlanId = null;
+        await refreshCloudAccount();
+        cloudMessage = '训练计划已删除。';
+        renderCloudPlans();
+      } catch (error) {
+        cloudMessage = `删除失败：${error.message}`;
         renderCloudPlans();
       }
     }
@@ -1744,7 +1828,9 @@
     // 动作弹窗逻辑
     const exModal = document.getElementById('exModal');
     function openExModal(exId = null) {
+      cloudPlanExerciseMode = false;
       editingExId = exId;
+      document.getElementById('exNameLabel').textContent = '动作名称（可直接点选上方，或输入新动作加入库）';
       const session = sessions.find(s => s.id === activeDayId);
       const delBtn = document.getElementById('btnDeleteEx');
       if (exId && session) {
@@ -1775,7 +1861,28 @@
       updateBackButton();
     }
 
+    function openPlanExerciseModal() {
+      cloudPlanExerciseMode = true;
+      editingExId = null;
+      document.getElementById('modalTitle').textContent = `添加到${selectedPlanDraftDay}`;
+      document.getElementById('exNameLabel').textContent = '动作名称（点选历史动作，或输入名称用于计划）';
+      const lastItem = planDraftItems.filter(item => item.day_label === selectedPlanDraftDay).at(-1);
+      selectedExMuscle = MUSCLE_GROUPS.includes(lastItem?.muscle) ? lastItem.muscle : '胸';
+      document.getElementById('inputExMuscle').value = selectedExMuscle;
+      document.getElementById('inputExName').value = '';
+      document.getElementById('inputExWeight').value = 20;
+      document.getElementById('inputExSets').value = 4;
+      document.getElementById('inputExReps').value = 12;
+      document.getElementById('btnDeleteEx').classList.add('hidden');
+      renderExMuscleChips();
+      renderExPresetList();
+      exModal.classList.remove('hidden');
+      exModal.classList.add('flex');
+      updateBackButton();
+    }
+
     function closeExModal() {
+      cloudPlanExerciseMode = false;
       exModal.classList.add('hidden');
       exModal.classList.remove('flex');
       updateBackButton();
@@ -1790,6 +1897,30 @@
     });
 
     document.getElementById('btnSaveEx').addEventListener('click', () => {
+      if (cloudPlanExerciseMode) {
+        const name = document.getElementById('inputExName').value.trim();
+        if (!name) {
+          showToast('请选择或输入动作名称');
+          return;
+        }
+        const muscle = document.getElementById('inputExMuscle').value.trim() || '综合';
+        const weight = Number(document.getElementById('inputExWeight').value) || 0;
+        const sets = Math.max(1, Number(document.getElementById('inputExSets').value) || 1);
+        const reps = Math.max(1, Number(document.getElementById('inputExReps').value) || 1);
+        planDraftItems.push({
+          day_label: selectedPlanDraftDay,
+          exercise_name: name,
+          muscle,
+          notes: '',
+          sets,
+          reps,
+          target_weight: weight > 0 ? weight : null
+        });
+        closeExModal();
+        renderCloudPlans();
+        return;
+      }
+
       const session = sessions.find(s => s.id === activeDayId);
       if (!session) return;
       const name = document.getElementById('inputExName').value.trim();
