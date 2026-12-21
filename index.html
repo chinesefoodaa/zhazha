@@ -50,6 +50,9 @@
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
+        <button id="btnOpenPlans" type="button" class="px-3 py-1.5 rounded-xl bg-sky-400/15 text-sky-300 border border-sky-400/30 font-bold text-xs hover:bg-sky-400/25 active:scale-95 transition">
+          训练计划
+        </button>
         <button id="btnNewDay" class="px-3 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-bold text-xs hover:bg-emerald-300 active:scale-95 transition">
           + 新训练日
         </button>
@@ -195,6 +198,14 @@
 
     </div>
 
+    <div id="plansView" class="hidden space-y-4">
+      <section class="card-glass rounded-2xl p-4 space-y-1">
+        <h2 class="text-sm font-extrabold text-white">云端训练计划</h2>
+        <p class="text-xs text-slate-400">教练可创建并分配计划，使用者可查看计划并记录完成情况。</p>
+      </section>
+      <div id="cloudPlansContent" class="space-y-4"></div>
+    </div>
+
   </main>
 
   <!-- 轻提示 Toast -->
@@ -304,8 +315,26 @@
     </div>
   </div>
 
+  <script src="./supabase-config.js"></script>
   <script>
     const STORAGE_KEY = 'my_training_cards_v3';
+    const cloudConfig = window.APP_SUPABASE_CONFIG || {};
+    const cloudConfigured = Boolean(cloudConfig.url && cloudConfig.publishableKey);
+    let cloudClient = null;
+    let cloudUser = null;
+    let cloudProfile = null;
+    let cloudMessage = '';
+    let cloudInitializationError = '';
+    let cloudInitializing = false;
+    let cloudAuthMode = 'signin';
+    let cloudLoading = false;
+    let cloudCoachPlans = [];
+    let cloudCoachAssignments = [];
+    let cloudMemberAssignments = [];
+    let planDraftItems = [];
+    let planDraftTitle = '';
+    let planDraftDescription = '';
+    let cloudLoadVersion = 0;
     const EXERCISE_NAME_ALIASES = new Map([
       ['剪刀机—单边', '剪刀机—单侧'],
       ['站立磕头', '站姿磕头'],
@@ -1094,11 +1123,13 @@
       const dayView = document.getElementById('dayView');
       const analyticsView = document.getElementById('analyticsView');
       const libraryView = document.getElementById('libraryView');
+      const plansView = document.getElementById('plansView');
 
       homeView.classList.toggle('hidden', currentView !== 'home');
       dayView.classList.toggle('hidden', currentView !== 'day');
       analyticsView.classList.toggle('hidden', currentView !== 'analytics');
       libraryView.classList.toggle('hidden', currentView !== 'library');
+      plansView.classList.toggle('hidden', currentView !== 'plans');
 
       renderDateBar();
       if (currentView === 'home') {
@@ -1109,8 +1140,500 @@
         renderAnalytics();
       } else if (currentView === 'library') {
         renderLibrary();
+      } else if (currentView === 'plans') {
+        renderCloudPlans();
       }
       updateBackButton();
+    }
+
+    function escapeCloudHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[character]);
+    }
+
+    async function queryCloudData(query) {
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+      return data || [];
+    }
+
+    function renderCloudPlans() {
+      const root = document.getElementById('cloudPlansContent');
+      if (!root) return;
+      const feedback = cloudMessage
+        ? `<p role="status" class="rounded-xl bg-sky-400/10 border border-sky-400/20 px-3 py-2 text-xs text-sky-200">${escapeCloudHtml(cloudMessage)}</p>`
+        : '';
+
+      if (!cloudConfigured) {
+        root.innerHTML = `${feedback}
+          <section class="card-glass rounded-2xl p-4 space-y-2">
+            <h3 class="text-sm font-bold text-amber-300">云端计划尚未配置</h3>
+            <p class="text-xs leading-relaxed text-slate-300">个人训练记录仍保存在当前浏览器。要启用账号和共享计划，请先创建 Supabase 项目、运行 <code>supabase/schema.sql</code>，再把项目 URL 和 publishable key 填入 <code>supabase-config.js</code>。</p>
+          </section>`;
+        return;
+      }
+
+      if (!cloudClient) {
+        if (cloudInitializing) {
+          root.innerHTML = `${feedback}<p class="text-xs text-slate-400">正在连接云端服务…</p>`;
+          return;
+        }
+        root.innerHTML = `${feedback}
+          <p role="alert" class="rounded-xl bg-rose-400/10 border border-rose-400/20 px-3 py-2 text-xs text-rose-200">${escapeCloudHtml(cloudInitializationError || 'Supabase 客户端未加载。请检查网络连接或 CDN 可用性后刷新页面。')}</p>`;
+        return;
+      }
+
+      if (!cloudUser) {
+        const signingUp = cloudAuthMode === 'signup';
+        root.innerHTML = `${feedback}
+          <section class="card-glass rounded-2xl p-4 space-y-3">
+            <h3 class="text-sm font-bold text-white">${signingUp ? '创建账号' : '登录'}</h3>
+            <form id="cloudAuthForm" class="space-y-3">
+              <label class="block space-y-1">
+                <span class="text-xs text-slate-400">邮箱</span>
+                <input name="email" type="email" required autocomplete="email" class="w-full rounded-xl bg-[#0B0D10] border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400">
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-slate-400">密码（至少 8 位）</span>
+                <input name="password" type="password" required minlength="8" autocomplete="${signingUp ? 'new-password' : 'current-password'}" class="w-full rounded-xl bg-[#0B0D10] border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400">
+              </label>
+              <div class="flex flex-wrap gap-2">
+                <button type="submit" class="rounded-xl bg-sky-400 px-4 py-2 text-xs font-bold text-slate-950">${signingUp ? '注册' : '登录'}</button>
+                <button id="btnToggleCloudAuth" type="button" class="rounded-xl bg-white/[0.06] px-4 py-2 text-xs font-semibold text-slate-300">${signingUp ? '已有账号？登录' : '还没有账号？注册'}</button>
+              </div>
+            </form>
+          </section>`;
+        root.querySelector('#cloudAuthForm').addEventListener('submit', submitCloudAuth);
+        root.querySelector('#btnToggleCloudAuth').addEventListener('click', () => {
+          cloudAuthMode = signingUp ? 'signin' : 'signup';
+          cloudMessage = '';
+          renderCloudPlans();
+        });
+        return;
+      }
+
+      if (cloudLoading) {
+        root.innerHTML = `${feedback}<p class="text-xs text-slate-400">正在加载账号和训练计划…</p>`;
+        return;
+      }
+
+      if (!cloudProfile) {
+        root.innerHTML = `${feedback}
+          <section class="card-glass rounded-2xl p-4 space-y-3">
+            <p class="text-xs text-slate-300">已登录：${escapeCloudHtml(cloudUser.email || '')}。暂时无法读取账号资料，请确认数据库 schema 和 Supabase 权限已正确配置。</p>
+            <button id="btnCloudSignOut" type="button" class="rounded-xl bg-white/[0.06] px-4 py-2 text-xs font-semibold text-slate-300">退出登录</button>
+          </section>`;
+        root.querySelector('#btnCloudSignOut').addEventListener('click', signOutCloudUser);
+        return;
+      }
+
+      root.innerHTML = cloudProfile.role === 'coach'
+        ? renderCoachPlansView(feedback)
+        : renderMemberPlansView(feedback);
+      bindCloudDashboardEvents(root);
+    }
+
+    function renderCoachPlansView(feedback) {
+      const draftItems = planDraftItems.length
+        ? `<div class="space-y-2">${planDraftItems.map((item, index) => `
+            <div class="flex items-start justify-between gap-3 rounded-xl bg-[#0B0D10] border border-white/10 p-3">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-white">${escapeCloudHtml(item.day_label || '训练日')} · ${escapeCloudHtml(item.exercise_name)}</p>
+                <p class="text-[11px] text-slate-400">${escapeCloudHtml(item.muscle)} · ${item.sets} 组 × ${item.reps} 次${item.target_weight === null ? '' : ` · ${item.target_weight} kg`}${item.notes ? ` · ${escapeCloudHtml(item.notes)}` : ''}</p>
+              </div>
+              <button type="button" data-remove-plan-item="${index}" class="shrink-0 text-xs text-rose-300">移除</button>
+            </div>`).join('')}</div>`
+        : '<p class="text-[11px] text-slate-500">还没有添加训练动作。</p>';
+      const plansHtml = cloudCoachPlans.length
+        ? cloudCoachPlans.map(plan => {
+          const items = plan.items || [];
+          const assignments = cloudCoachAssignments.filter(assignment => assignment.plan_id === plan.id);
+          return `<article class="card-glass rounded-2xl p-4 space-y-3">
+            <div>
+              <h4 class="text-sm font-extrabold text-white">${escapeCloudHtml(plan.title)}</h4>
+              ${plan.description ? `<p class="mt-1 whitespace-pre-wrap text-xs text-slate-400">${escapeCloudHtml(plan.description)}</p>` : ''}
+              <p class="mt-2 text-[11px] text-slate-500">${items.length} 个动作 · ${assignments.length} 位使用者</p>
+            </div>
+            <div class="space-y-1.5">${items.map(item => `<p class="rounded-lg bg-[#0B0D10]/70 px-3 py-2 text-xs text-slate-300">${escapeCloudHtml(item.day_label || '训练日')} · ${escapeCloudHtml(item.exercise_name)} · ${item.sets} × ${item.reps}</p>`).join('')}</div>
+            <div class="flex gap-2">
+              <input data-assign-email="${escapeCloudHtml(plan.id)}" type="email" placeholder="使用者注册邮箱" class="min-w-0 flex-1 rounded-xl bg-[#0B0D10] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
+              <button type="button" data-assign-plan="${escapeCloudHtml(plan.id)}" class="rounded-xl bg-sky-400 px-3 py-2 text-xs font-bold text-slate-950">分配</button>
+            </div>
+            ${assignments.length ? `<div class="space-y-1 border-t border-white/10 pt-2">${assignments.map(assignment => `
+              <p class="text-[11px] text-slate-400">${escapeCloudHtml(assignment.email || '未知邮箱')} · 已完成 ${assignment.completed_count}/${items.length} 项</p>`).join('')}</div>` : ''}
+          </article>`;
+        }).join('')
+        : '<p class="text-xs text-slate-500">还没有创建计划。</p>';
+
+      return `${feedback}
+        <section class="card-glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div><h3 class="text-sm font-bold text-white">教练工作台</h3><p class="mt-1 text-[11px] text-slate-400">${escapeCloudHtml(cloudUser.email || '')}</p></div>
+            <button id="btnCloudSignOut" type="button" class="rounded-xl bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-slate-300">退出</button>
+          </div>
+          <label class="block space-y-1"><span class="text-xs text-slate-400">计划名称</span><input id="planDraftTitle" value="${escapeCloudHtml(planDraftTitle)}" maxlength="120" class="w-full rounded-xl bg-[#0B0D10] border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400"></label>
+          <label class="block space-y-1"><span class="text-xs text-slate-400">计划说明</span><textarea id="planDraftDescription" rows="2" maxlength="1000" class="w-full rounded-xl bg-[#0B0D10] border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400">${escapeCloudHtml(planDraftDescription)}</textarea></label>
+          <form id="planItemForm" class="space-y-2 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+            <p class="text-xs font-semibold text-slate-300">添加一个训练动作</p>
+            <div class="grid grid-cols-2 gap-2">
+              <input name="day_label" placeholder="训练日，如：周一" maxlength="80" class="rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
+              <input name="exercise_name" required placeholder="动作名称" maxlength="120" class="rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
+              <input name="muscle" placeholder="训练部位" maxlength="80" class="rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
+              <input name="notes" placeholder="备注（可选）" maxlength="500" class="rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
+              <input name="sets" type="number" min="1" max="100" value="4" required placeholder="组数" class="rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
+              <input name="reps" type="number" min="1" max="1000" value="10" required placeholder="次数" class="rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
+              <input name="target_weight" type="number" min="0" step="0.5" placeholder="目标重量 kg（可选）" class="col-span-2 rounded-lg bg-[#0B0D10] border border-white/15 px-2.5 py-2 text-xs text-white">
+            </div>
+            <button type="submit" class="rounded-xl bg-white/[0.08] px-3 py-2 text-xs font-semibold text-slate-200">添加到计划</button>
+          </form>
+          ${draftItems}
+          <button id="btnCreateCloudPlan" type="button" class="w-full rounded-xl bg-sky-400 px-4 py-2.5 text-xs font-bold text-slate-950">保存训练计划</button>
+        </section>
+        <section class="space-y-3"><h3 class="text-sm font-extrabold text-white">已创建的计划</h3>${plansHtml}</section>`;
+    }
+
+    function renderMemberPlansView(feedback) {
+      const assignmentsHtml = cloudMemberAssignments.length
+        ? cloudMemberAssignments.map(entry => {
+          const completedByItem = new Map(entry.completions.map(completion => [completion.item_id, completion.completed]));
+          const completedCount = entry.items.filter(item => completedByItem.get(item.id) === true).length;
+          const planStatus = entry.items.length > 0 && completedCount === entry.items.length ? '已完成' : '进行中';
+          return `<article class="card-glass rounded-2xl p-4 space-y-3">
+            <div><h3 class="text-sm font-extrabold text-white">${escapeCloudHtml(entry.plan?.title || '训练计划')}</h3>
+              ${entry.plan?.description ? `<p class="mt-1 whitespace-pre-wrap text-xs text-slate-400">${escapeCloudHtml(entry.plan.description)}</p>` : ''}
+              <p class="mt-1 text-[11px] text-slate-500">教练：${escapeCloudHtml(entry.coachEmail || '未知')} · ${planStatus}（${completedCount}/${entry.items.length} 项）</p>
+            </div>
+            <div class="space-y-2">${entry.items.map(item => {
+              const isComplete = completedByItem.get(item.id) === true;
+              return `<button type="button" data-toggle-completion="${escapeCloudHtml(entry.assignment.id)}" data-item-id="${escapeCloudHtml(item.id)}" data-completed="${isComplete}" class="flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left ${isComplete ? 'border-emerald-400/30 bg-emerald-400/10' : 'border-white/10 bg-[#0B0D10]/70'}">
+                <span class="min-w-0"><span class="block text-xs font-semibold ${isComplete ? 'text-emerald-200' : 'text-slate-200'}">${escapeCloudHtml(item.day_label || '训练日')} · ${escapeCloudHtml(item.exercise_name)}</span>
+                  <span class="mt-1 block text-[11px] text-slate-400">${escapeCloudHtml(item.muscle)} · ${item.sets} 组 × ${item.reps} 次${item.target_weight === null ? '' : ` · 目标 ${item.target_weight} kg`}${item.notes ? ` · ${escapeCloudHtml(item.notes)}` : ''}</span></span>
+                <span class="shrink-0 text-xs ${isComplete ? 'text-emerald-300' : 'text-slate-500'}">${isComplete ? '已完成' : '标记完成'}</span>
+              </button>`;
+            }).join('')}</div>
+          </article>`;
+        }).join('')
+        : '<p class="text-xs text-slate-500">目前还没有分配给你的训练计划。</p>';
+      return `${feedback}
+        <section class="card-glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div><h3 class="text-sm font-bold text-white">我的训练计划</h3><p class="mt-1 text-[11px] text-slate-400">${escapeCloudHtml(cloudUser.email || '')}</p></div>
+            <button id="btnCloudSignOut" type="button" class="rounded-xl bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-slate-300">退出</button>
+          </div>
+          <p class="text-[11px] leading-relaxed text-slate-400">点选动作可记录或取消完成。这里记录的是计划完成情况；个人训练日志仍保存在当前浏览器。</p>
+        </section>
+        <section class="space-y-3">${assignmentsHtml}</section>`;
+    }
+
+    function bindCloudDashboardEvents(root) {
+      root.querySelector('#btnCloudSignOut')?.addEventListener('click', signOutCloudUser);
+      root.querySelector('#planDraftTitle')?.addEventListener('input', event => {
+        planDraftTitle = event.target.value;
+      });
+      root.querySelector('#planDraftDescription')?.addEventListener('input', event => {
+        planDraftDescription = event.target.value;
+      });
+      root.querySelector('#planItemForm')?.addEventListener('submit', event => {
+        event.preventDefault();
+        const formData = new FormData(event.currentTarget);
+        const targetWeight = formData.get('target_weight');
+        planDraftItems.push({
+          day_label: String(formData.get('day_label') || '').trim(),
+          exercise_name: String(formData.get('exercise_name') || '').trim(),
+          muscle: String(formData.get('muscle') || '').trim(),
+          notes: String(formData.get('notes') || '').trim(),
+          sets: Number(formData.get('sets')),
+          reps: Number(formData.get('reps')),
+          target_weight: targetWeight === '' ? null : Number(targetWeight)
+        });
+        renderCloudPlans();
+      });
+      root.querySelectorAll('[data-remove-plan-item]').forEach(button => {
+        button.addEventListener('click', () => {
+          planDraftItems.splice(Number(button.dataset.removePlanItem), 1);
+          renderCloudPlans();
+        });
+      });
+      root.querySelector('#btnCreateCloudPlan')?.addEventListener('click', createCloudPlan);
+      root.querySelectorAll('[data-assign-plan]').forEach(button => {
+        button.addEventListener('click', () => assignCloudPlan(button.dataset.assignPlan, button));
+      });
+      root.querySelectorAll('[data-toggle-completion]').forEach(button => {
+        button.addEventListener('click', () => toggleCloudPlanCompletion(button));
+      });
+    }
+
+    async function submitCloudAuth(event) {
+      event.preventDefault();
+      const formData = new FormData(event.currentTarget);
+      const email = String(formData.get('email') || '').trim().toLowerCase();
+      const password = String(formData.get('password') || '');
+      const submitButton = event.currentTarget.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      submitButton.textContent = cloudAuthMode === 'signup' ? '正在注册…' : '正在登录…';
+      try {
+        if (cloudAuthMode === 'signup') {
+          const { data, error } = await cloudClient.auth.signUp({ email, password });
+          if (error) throw new Error(error.message);
+          cloudMessage = data.session
+            ? '注册成功，正在加载账号…'
+            : '注册成功。请先查收邮箱并完成验证，再回来登录。';
+        } else {
+          const { error } = await cloudClient.auth.signInWithPassword({ email, password });
+          if (error) throw new Error(error.message);
+          cloudMessage = '登录成功，正在加载训练计划…';
+        }
+        renderCloudPlans();
+      } catch (error) {
+        cloudMessage = `操作失败：${error.message}`;
+        renderCloudPlans();
+      }
+    }
+
+    async function signOutCloudUser() {
+      const { error } = await cloudClient.auth.signOut();
+      if (error) {
+        cloudMessage = `退出登录失败：${error.message}`;
+        renderCloudPlans();
+        return;
+      }
+      cloudUser = null;
+      cloudProfile = null;
+      cloudCoachPlans = [];
+      cloudCoachAssignments = [];
+      cloudMemberAssignments = [];
+      cloudMessage = '已退出登录。';
+      renderCloudPlans();
+    }
+
+    async function refreshCloudAccount() {
+      const loadVersion = ++cloudLoadVersion;
+      if (!cloudUser) return;
+      cloudLoading = true;
+      cloudProfile = null;
+      renderCloudPlans();
+      try {
+        const { data: profile, error } = await cloudClient
+          .from('profiles')
+          .select('id,email,role')
+          .eq('id', cloudUser.id)
+          .maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!profile) throw new Error('账号资料不存在，请确认已运行 supabase/schema.sql。');
+        if (loadVersion !== cloudLoadVersion) return;
+        cloudProfile = profile;
+        if (profile.role === 'coach') {
+          const plans = await queryCloudData(cloudClient.from('workout_plans').select('*').order('created_at', { ascending: false }));
+          const planIds = plans.map(plan => plan.id);
+          const items = planIds.length
+            ? await queryCloudData(cloudClient.from('workout_plan_items').select('*').in('plan_id', planIds).order('position'))
+            : [];
+          const assignments = await queryCloudData(cloudClient.from('plan_assignments').select('*').eq('assigned_by', cloudUser.id).order('assigned_at', { ascending: false }));
+          const assignmentIds = assignments.map(assignment => assignment.id);
+          const memberIds = [...new Set(assignments.map(assignment => assignment.user_id))];
+          const [profiles, completions] = await Promise.all([
+            memberIds.length ? queryCloudData(cloudClient.from('profiles').select('id,email').in('id', memberIds)) : [],
+            assignmentIds.length ? queryCloudData(cloudClient.from('plan_item_completions').select('assignment_id,item_id,completed').in('assignment_id', assignmentIds)) : []
+          ]);
+          if (loadVersion !== cloudLoadVersion) return;
+          const profileById = new Map(profiles.map(member => [member.id, member]));
+          const itemsByPlan = new Map();
+          items.forEach(item => itemsByPlan.set(item.plan_id, [...(itemsByPlan.get(item.plan_id) || []), item]));
+          const completedByAssignment = new Map();
+          completions.forEach(completion => {
+            if (completion.completed) completedByAssignment.set(completion.assignment_id, (completedByAssignment.get(completion.assignment_id) || 0) + 1);
+          });
+          cloudCoachPlans = plans.map(plan => ({ ...plan, items: itemsByPlan.get(plan.id) || [] }));
+          cloudCoachAssignments = assignments.map(assignment => ({
+            ...assignment,
+            email: profileById.get(assignment.user_id)?.email || '',
+            completed_count: completedByAssignment.get(assignment.id) || 0
+          }));
+        } else {
+          const assignments = await queryCloudData(cloudClient.from('plan_assignments').select('*').eq('user_id', cloudUser.id).order('assigned_at', { ascending: false }));
+          const planIds = [...new Set(assignments.map(assignment => assignment.plan_id))];
+          const assignmentIds = assignments.map(assignment => assignment.id);
+          const [plans, items, completions] = await Promise.all([
+            planIds.length ? queryCloudData(cloudClient.from('workout_plans').select('*').in('id', planIds)) : [],
+            planIds.length ? queryCloudData(cloudClient.from('workout_plan_items').select('*').in('plan_id', planIds).order('position')) : [],
+            assignmentIds.length ? queryCloudData(cloudClient.from('plan_item_completions').select('*').in('assignment_id', assignmentIds)) : []
+          ]);
+          const coachIds = [...new Set(assignments.map(assignment => assignment.assigned_by))];
+          const coaches = coachIds.length ? await queryCloudData(cloudClient.from('profiles').select('id,email').in('id', coachIds)) : [];
+          if (loadVersion !== cloudLoadVersion) return;
+          const planById = new Map(plans.map(plan => [plan.id, plan]));
+          const coachById = new Map(coaches.map(coach => [coach.id, coach]));
+          const itemsByPlan = new Map();
+          items.forEach(item => itemsByPlan.set(item.plan_id, [...(itemsByPlan.get(item.plan_id) || []), item]));
+          const completionsByAssignment = new Map();
+          completions.forEach(completion => completionsByAssignment.set(completion.assignment_id, [...(completionsByAssignment.get(completion.assignment_id) || []), completion]));
+          cloudMemberAssignments = assignments.map(assignment => ({
+            assignment,
+            plan: planById.get(assignment.plan_id),
+            coachEmail: coachById.get(assignment.assigned_by)?.email || '',
+            items: itemsByPlan.get(assignment.plan_id) || [],
+            completions: completionsByAssignment.get(assignment.id) || []
+          }));
+        }
+        cloudMessage = '';
+      } catch (error) {
+        if (loadVersion === cloudLoadVersion) cloudMessage = `加载失败：${error.message}`;
+      } finally {
+        if (loadVersion === cloudLoadVersion) {
+          cloudLoading = false;
+          renderCloudPlans();
+        }
+      }
+    }
+
+    async function createCloudPlan() {
+      const title = planDraftTitle.trim();
+      if (!title) {
+        cloudMessage = '请填写计划名称。';
+        renderCloudPlans();
+        return;
+      }
+      if (!planDraftItems.length) {
+        cloudMessage = '请至少添加一个训练动作。';
+        renderCloudPlans();
+        return;
+      }
+      const button = document.getElementById('btnCreateCloudPlan');
+      button.disabled = true;
+      try {
+        const { data: plan, error } = await cloudClient
+          .from('workout_plans')
+          .insert({ created_by: cloudUser.id, title, description: planDraftDescription.trim() })
+          .select('id')
+          .single();
+        if (error) throw new Error(error.message);
+        const items = planDraftItems.map((item, position) => ({ ...item, plan_id: plan.id, position }));
+        const { error: itemsError } = await cloudClient.from('workout_plan_items').insert(items);
+        if (itemsError) {
+          const { error: cleanupError } = await cloudClient.from('workout_plans').delete().eq('id', plan.id);
+          throw new Error(cleanupError
+            ? `动作保存失败：${itemsError.message}；自动清理计划也失败：${cleanupError.message}`
+            : `动作保存失败，未保留不完整计划：${itemsError.message}`);
+        }
+        planDraftTitle = '';
+        planDraftDescription = '';
+        planDraftItems = [];
+        await refreshCloudAccount();
+        cloudMessage = '训练计划已保存。';
+        renderCloudPlans();
+      } catch (error) {
+        cloudMessage = `保存失败：${error.message}`;
+        renderCloudPlans();
+      }
+    }
+
+    async function assignCloudPlan(planId, button) {
+      const input = document.querySelector(`[data-assign-email="${CSS.escape(planId)}"]`);
+      const email = input?.value.trim().toLowerCase();
+      if (!email) {
+        cloudMessage = '请输入使用者注册邮箱。';
+        renderCloudPlans();
+        return;
+      }
+      button.disabled = true;
+      try {
+        const { data: member, error: memberError } = await cloudClient
+          .from('profiles')
+          .select('id,role')
+          .eq('email', email)
+          .maybeSingle();
+        if (memberError) throw new Error(memberError.message);
+        if (!member || member.role !== 'member') throw new Error('找不到该邮箱对应的普通使用者账号。请确认对方已注册并验证邮箱。');
+        const { error } = await cloudClient.from('plan_assignments').insert({
+          plan_id: planId,
+          user_id: member.id,
+          assigned_by: cloudUser.id
+        });
+        if (error) throw new Error(error.message);
+        await refreshCloudAccount();
+        cloudMessage = '计划已分配。';
+        renderCloudPlans();
+      } catch (error) {
+        cloudMessage = `分配失败：${error.message}`;
+        renderCloudPlans();
+      }
+    }
+
+    async function toggleCloudPlanCompletion(button) {
+      button.disabled = true;
+      const assignmentId = button.dataset.toggleCompletion;
+      const itemId = button.dataset.itemId;
+      const completed = button.dataset.completed !== 'true';
+      try {
+        const { error } = await cloudClient.from('plan_item_completions').upsert({
+          assignment_id: assignmentId,
+          item_id: itemId,
+          user_id: cloudUser.id,
+          completed,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'assignment_id,item_id' });
+        if (error) throw new Error(error.message);
+        await refreshCloudAccount();
+        cloudMessage = completed ? '已记录动作完成。' : '已取消动作完成记录。';
+        renderCloudPlans();
+      } catch (error) {
+        cloudMessage = `更新失败：${error.message}`;
+        renderCloudPlans();
+      }
+    }
+
+    function initializeCloudPlans() {
+      if (!cloudConfigured) return;
+      const connectClient = () => {
+        cloudInitializing = false;
+        if (!window.supabase?.createClient) {
+          cloudInitializationError = 'Supabase 客户端未加载。请检查网络连接或 CDN 可用性后刷新页面。';
+          if (currentView === 'plans') renderCloudPlans();
+          return;
+        }
+        try {
+          cloudClient = window.supabase.createClient(cloudConfig.url, cloudConfig.publishableKey);
+          cloudClient.auth.onAuthStateChange((_event, session) => {
+            cloudUser = session?.user || null;
+            cloudProfile = null;
+            cloudCoachPlans = [];
+            cloudCoachAssignments = [];
+            cloudMemberAssignments = [];
+            cloudMessage = '';
+            if (cloudUser) {
+              setTimeout(() => refreshCloudAccount(), 0);
+            } else {
+              cloudLoading = false;
+              cloudLoadVersion += 1;
+              if (currentView === 'plans') renderCloudPlans();
+            }
+          });
+        } catch (error) {
+          cloudInitializationError = `Supabase 配置无效：${error.message}`;
+          if (currentView === 'plans') renderCloudPlans();
+        }
+      };
+
+      if (window.supabase?.createClient) {
+        connectClient();
+        return;
+      }
+
+      cloudInitializing = true;
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+      script.onload = connectClient;
+      script.onerror = () => {
+        cloudInitializing = false;
+        cloudInitializationError = '无法加载 Supabase 客户端。请检查网络连接或 CDN 可用性后刷新页面。';
+        if (currentView === 'plans') renderCloudPlans();
+      };
+      document.head.appendChild(script);
     }
 
     // 导航回退按钮控制：在详情页、分析页、总数据库或任意弹窗打开时显示
@@ -1150,6 +1673,12 @@
 
     document.getElementById('btnOpenLibrary').addEventListener('click', () => {
       currentView = 'library';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    document.getElementById('btnOpenPlans').addEventListener('click', () => {
+      currentView = 'plans';
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
@@ -1466,6 +1995,7 @@
     });
 
     render();
+    initializeCloudPlans();
     if (migratedExerciseNameCount) showToast(`已统一 ${migratedExerciseNameCount} 条历史动作名称`);
   </script>
 </body>
