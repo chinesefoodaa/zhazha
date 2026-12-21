@@ -306,6 +306,40 @@
 
   <script>
     const STORAGE_KEY = 'my_training_cards_v3';
+    const EXERCISE_NAME_ALIASES = new Map([
+      ['剪刀机—单边', '剪刀机—单侧'],
+      ['站立磕头', '站姿磕头'],
+      ['卧推哑铃', '哑铃卧推'],
+      ['器械坐姿下斜推胸', '器械下斜推胸'],
+      ['器械坐姿下斜推胸 (nautilus)', '器械下斜推胸'],
+      ['器械下斜推胸 (nautilus)', '器械下斜推胸'],
+      ['绳索下拉—反手窄距', '绳索高位下拉—反手窄距'],
+      ['绳索反手窄距下拉', '绳索高位下拉—反手窄距'],
+      ['坐姿划船—单侧', '器械坐姿划船—单侧'],
+      ['划船机—单边', '器械坐姿划船—单侧'],
+      ['史密斯推肩', '史密斯坐姿推肩'],
+      ['坐姿史密斯推肩', '史密斯坐姿推肩'],
+      ['坐姿哑铃弯—开', '坐姿哑铃弯举—开']
+    ]);
+
+    function normalizeSessionExerciseNames(data) {
+      let renamedCount = 0;
+      data.forEach(session => {
+        if (!Array.isArray(session?.exercises)) return;
+        session.exercises.forEach(ex => {
+          if (!ex || typeof ex.name !== 'string') return;
+          const canonicalName = EXERCISE_NAME_ALIASES.get(ex.name);
+          if (!canonicalName) return;
+          const brand = splitNameAndBrand(ex.name).brand;
+          if (brand && !ex.brand) ex.brand = brand;
+          ex.name = canonicalName;
+          renamedCount += 1;
+        });
+      });
+      return renamedCount;
+    }
+
+    let migratedExerciseNameCount = 0;
 
     function makeSets(weight, count, reps, bilateral = false, done = true) {
       return Array.from({ length: count }, () => ({ weight, reps, bilateral, done }));
@@ -534,17 +568,24 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            migratedExerciseNameCount = normalizeSessionExerciseNames(parsed);
+            return parsed;
+          }
         }
       } catch (e) {}
-      return getInitialData();
+      const initialData = getInitialData();
+      migratedExerciseNameCount = normalizeSessionExerciseNames(initialData);
+      return initialData;
     }
 
     function saveState() {
       try {
+        normalizeSessionExerciseNames(sessions);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
       } catch (e) {}
     }
+    if (migratedExerciseNameCount) saveState();
 
     function calcExerciseVolume(ex) {
       return (ex.sets || []).reduce((sum, st) => {
@@ -1417,6 +1458,7 @@
     });
 
     render();
+    if (migratedExerciseNameCount) showToast(`已统一 ${migratedExerciseNameCount} 条历史动作名称`);
   </script>
 </body>
 </html>
