@@ -319,7 +319,15 @@
       ['划船机—单边', '器械坐姿划船—单侧'],
       ['史密斯推肩', '史密斯坐姿推肩'],
       ['坐姿史密斯推肩', '史密斯坐姿推肩'],
-      ['坐姿哑铃弯—开', '坐姿哑铃弯举—开']
+      ['坐姿哑铃弯—开', '坐姿哑铃弯举—开'],
+      ['坐姿臂屈伸', '坐姿臂屈伸[hammer]'],
+      ['坐姿臂屈伸 (hammer)', '坐姿臂屈伸[hammer]'],
+      ['器械坐姿划船', '器械坐姿划船—下握把'],
+      ['坐姿划船—下握把', '器械坐姿划船—下握把'],
+      ['史密斯杠铃提拉', '俯身杠铃提拉'],
+      ['哑铃臂屈伸—正', '坐姿哑铃弯举—正'],
+      ['坐姿哑铃弯举', '坐姿哑铃弯举—正'],
+      ['哑铃臂屈伸—开', '坐姿哑铃弯举—开']
     ]);
 
     function normalizeSessionExerciseNames(data) {
@@ -330,7 +338,7 @@
           if (!ex || typeof ex.name !== 'string') return;
           const canonicalName = EXERCISE_NAME_ALIASES.get(ex.name);
           if (!canonicalName) return;
-          const brand = splitNameAndBrand(ex.name).brand;
+          const brand = splitNameAndBrand(ex.name).brand || splitNameAndBrand(canonicalName).brand;
           if (brand && !ex.brand) ex.brand = brand;
           ex.name = canonicalName;
           renamedCount += 1;
@@ -851,9 +859,9 @@
     // 解析动作名称中的括号品牌，如 "器械上斜推胸 (nautilus)" -> { baseName: "器械上斜推胸", brand: "nautilus" }
     function splitNameAndBrand(rawName) {
       const str = (rawName || '').trim();
-      const match = str.match(/^(.*?)\s*[（(]([^()（）]+)[)）]\s*$/);
+      const match = str.match(/^(.*?)\s*(?:（([^（）]+)）|\(([^()]+)\)|\[([^\[\]]+)\])\s*$/);
       if (match) {
-        return { baseName: match[1].trim(), brand: match[2].trim() };
+        return { baseName: match[1].trim(), brand: (match[2] || match[3] || match[4]).trim() };
       }
       return { baseName: str, brand: '' };
     }
