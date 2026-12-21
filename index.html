@@ -1378,7 +1378,11 @@
       submitButton.textContent = cloudAuthMode === 'signup' ? '正在注册…' : '正在登录…';
       try {
         if (cloudAuthMode === 'signup') {
-          const { data, error } = await cloudClient.auth.signUp({ email, password });
+          const { data, error } = await cloudClient.auth.signUp({
+            email,
+            password,
+            options: { emailRedirectTo: 'https://chinesefoodaa.github.io/zhazha/' }
+          });
           if (error) throw new Error(error.message);
           cloudMessage = data.session
             ? '注册成功，正在加载账号…'
