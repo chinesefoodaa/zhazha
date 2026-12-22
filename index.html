@@ -355,6 +355,7 @@
     let cloudLoading = false;
     let cloudCoachPlans = [];
     let cloudCoachAssignments = [];
+    let cloudCoachMembers = [];
     let cloudMemberAssignments = [];
     let planDraftItems = [];
     let planDraftDays = [getLocalDateInputValue()];
@@ -410,213 +411,17 @@
       return Array.from({ length: count }, () => ({ weight, reps, bilateral, done }));
     }
 
-    // 来自 最新健身.xlsx 的完整 12·3 ~ 12·19 基线数据（历史记录默认全部已完成 done: true）
-    function getInitialData() {
-      return [
-        {
-          id: 'd1219', date: '12·19', focus: '肩&手臂',
-          exercises: [
-            { id: 'e1219_1', name: '反向蝴蝶机', muscle: '肩', bilateral: false, sets: makeSets(32, 4, 12) },
-            { id: 'e1219_2', name: '史密斯推肩', muscle: '肩', bilateral: false, sets: [...makeSets(30, 2, 12), ...makeSets(40, 2, 10)] },
-            { id: 'e1219_3', name: '绳索飞鸟', muscle: '肩', bilateral: false, sets: makeSets(2.5, 5, 12) },
-            { id: 'e1219_4', name: '绳索下压', muscle: '手臂', bilateral: false, sets: [...makeSets(17.5, 4, 12), ...makeSets(20, 2, 12)] },
-            { id: 'e1219_5', name: '俯身杠铃提拉', muscle: '肩', bilateral: false, sets: makeSets(10, 5, 12) },
-            { id: 'e1219_6', name: '哑铃飞鸟', muscle: '肩', bilateral: false, sets: makeSets(5, 4, 15) },
-            { id: 'e1219_7', name: '坐姿哑铃弯举', muscle: '手臂', bilateral: false, sets: makeSets(5, 3, 12) },
-            { id: 'e1219_8', name: '坐姿哑铃弯—开', muscle: '手臂', bilateral: false, sets: makeSets(5, 3, 12) },
-            { id: 'e1219_9', name: '坐姿锤式弯举', muscle: '手臂', bilateral: false, sets: makeSets(5, 3, 12) }
-          ]
-        },
-        {
-          id: 'd1218', date: '12·18', focus: '背&腿',
-          exercises: [
-            { id: 'e1218_1', name: '绳索反手窄距下拉', muscle: '背', bilateral: false, sets: makeSets(45, 4, 12) },
-            { id: 'e1218_2', name: '剪刀机—单侧', muscle: '背', bilateral: false, sets: makeSets(40, 4, 10) },
-            { id: 'e1218_3', name: '器械坐姿划船—单侧', muscle: '背', bilateral: false, sets: makeSets(35, 4, 10) },
-            { id: 'e1218_4', name: '器械高位下拉', muscle: '背', bilateral: false, sets: makeSets(60, 4, 10) },
-            { id: 'e1218_5', name: '坐姿腿屈伸', muscle: '腿', bilateral: false, sets: makeSets(70, 4, 15) },
-            { id: 'e1218_6', name: '坐姿腿弯举', muscle: '腿', bilateral: false, sets: makeSets(55, 4, 12) },
-            { id: 'e1218_7', name: '臀桥', muscle: '腿', bilateral: false, sets: makeSets(60, 4, 12) },
-            { id: 'e1218_8', name: '悬垂举腿', muscle: '腹', bilateral: false, sets: makeSets(0, 1, 12) }
-          ]
-        },
-        {
-          id: 'd1217', date: '12·17', focus: '胸&腹',
-          exercises: [
-            { id: 'e1217_1', name: '器械上斜推胸 (nautilus)', muscle: '胸', bilateral: false, sets: makeSets(40, 4, 12) },
-            { id: 'e1217_2', name: '器械上斜推胸 (hammer)', muscle: '胸', bilateral: false, sets: makeSets(40, 4, 12) },
-            { id: 'e1217_3', name: '器械坐姿下斜推胸 (nautilus)', muscle: '胸', bilateral: false, sets: makeSets(60, 3, 10) },
-            { id: 'e1217_4', name: '器械坐姿平推 (nautilus)', muscle: '胸', bilateral: false, sets: makeSets(40, 3, 10) },
-            { id: 'e1217_5', name: '坐姿臂屈伸 (hammer)', muscle: '胸', bilateral: false, sets: [...makeSets(60, 2, 10), ...makeSets(50, 3, 12)] },
-            { id: 'e1217_6', name: '蝴蝶机夹胸', muscle: '胸', bilateral: false, sets: [...makeSets(47, 1, 10), ...makeSets(40, 3, 10)] },
-            { id: 'e1217_7', name: '悬垂举腿', muscle: '腹', bilateral: false, sets: makeSets(0, 4, 13) },
-            { id: 'e1217_8', name: '站姿磕头', muscle: '腹', bilateral: false, sets: [...makeSets(70, 2, 12), ...makeSets(65, 2, 12)] }
-          ]
-        },
-        {
-          id: 'd1216', date: '12·16', focus: '肩&手臂',
-          exercises: [
-            { id: 'e1216_1', name: '反向蝴蝶机', muscle: '肩', bilateral: false, sets: makeSets(32, 4, 12) },
-            { id: 'e1216_2', name: '坐姿史密斯推肩', muscle: '肩', bilateral: false, sets: [...makeSets(30, 1, 15), ...makeSets(40, 2, 12)] },
-            { id: 'e1216_3', name: '站姿前平举', muscle: '肩', bilateral: false, sets: [...makeSets(15, 1, 12), ...makeSets(10, 3, 12)] },
-            { id: 'e1216_4', name: '哑铃飞鸟', muscle: '肩', bilateral: false, sets: [...makeSets(10, 2, 10), ...makeSets(5, 7, 12)] },
-            { id: 'e1216_5', name: '俯身哑铃提拉', muscle: '肩', bilateral: false, sets: makeSets(10, 3, 12) },
-            { id: 'e1216_6', name: '哑铃臂屈伸—正', muscle: '手臂', bilateral: false, sets: makeSets(5, 3, 12) },
-            { id: 'e1216_7', name: '哑铃臂屈伸—开', muscle: '手臂', bilateral: false, sets: makeSets(5, 3, 12) },
-            { id: 'e1216_8', name: '坐姿锤式弯举', muscle: '手臂', bilateral: false, sets: makeSets(5, 3, 12) }
-          ]
-        },
-        {
-          id: 'd1215', date: '12·15', focus: '肩&手臂',
-          exercises: [
-            { id: 'e1215_1', name: '反向蝴蝶机', muscle: '肩', bilateral: false, sets: makeSets(32, 4, 12) },
-            { id: 'e1215_2', name: '哑铃推肩', muscle: '肩', bilateral: true, sets: makeSets(17.5, 3, 10, true) },
-            { id: 'e1215_3', name: '绳索飞鸟', muscle: '肩', bilateral: false, sets: makeSets(2.5, 5, 10) },
-            { id: 'e1215_4', name: '哑铃圆弧飞鸟', muscle: '肩', bilateral: false, sets: makeSets(5, 4, 12) },
-            { id: 'e1215_5', name: '俯身哑铃提拉', muscle: '肩', bilateral: false, sets: makeSets(5, 4, 15) },
-            { id: 'e1215_6', name: '坐姿哑铃弯举—正', muscle: '手臂', bilateral: false, sets: makeSets(5, 3, 10) },
-            { id: 'e1215_7', name: '坐姿哑铃弯举—开', muscle: '手臂', bilateral: false, sets: makeSets(5, 3, 10) },
-            { id: 'e1215_8', name: '坐姿锤式弯举', muscle: '手臂', bilateral: false, sets: makeSets(5, 3, 10) }
-          ]
-        },
-        {
-          id: 'd1214', date: '12·14', focus: '背&腿',
-          exercises: [
-            { id: 'e1214_1', name: '器械坐姿划船', muscle: '背', bilateral: false, sets: makeSets(40, 4, 10) },
-            { id: 'e1214_2', name: '器械高位下拉', muscle: '背', bilateral: false, sets: makeSets(50, 4, 13) },
-            { id: 'e1214_3', name: '剪刀机—单侧', muscle: '背', bilateral: false, sets: makeSets(40, 4, 11) },
-            { id: 'e1214_4', name: '坐姿划船—下握把', muscle: '背', bilateral: false, sets: makeSets(40, 4, 12) },
-            { id: 'e1214_5', name: '坐姿腿屈伸', muscle: '腿', bilateral: false, sets: makeSets(65, 4, 15) },
-            { id: 'e1214_6', name: '坐姿腿弯举', muscle: '腿', bilateral: false, sets: makeSets(55, 4, 12) },
-            { id: 'e1214_7', name: '臀桥', muscle: '腿', bilateral: false, sets: makeSets(70, 4, 12) }
-          ]
-        },
-        {
-          id: 'd1213', date: '12·13', focus: '胸&腹',
-          exercises: [
-            { id: 'e1213_1', name: '器械上斜推胸 (nautilus)', muscle: '胸', bilateral: false, sets: makeSets(40, 4, 12) },
-            { id: 'e1213_2', name: '哑铃卧推', muscle: '胸', bilateral: true, sets: makeSets(25, 2, 10, true) },
-            { id: 'e1213_3', name: '器械坐姿平推 (nautilus)', muscle: '胸', bilateral: false, sets: makeSets(60, 2, 10) },
-            { id: 'e1213_4', name: '器械下斜推胸 (nautilus)', muscle: '胸', bilateral: false, sets: makeSets(50, 4, 12) },
-            { id: 'e1213_5', name: '蝴蝶机夹胸', muscle: '胸', bilateral: false, sets: makeSets(47, 3, 12) },
-            { id: 'e1213_6', name: '悬垂举腿', muscle: '腹', bilateral: false, sets: makeSets(0, 4, 12) },
-            { id: 'e1213_7', name: '站姿磕头', muscle: '腹', bilateral: false, sets: [...makeSets(70, 2, 12), ...makeSets(65, 3, 12)] }
-          ]
-        },
-        {
-          id: 'd1212', date: '12·12', focus: '肩&手臂',
-          exercises: [
-            { id: 'e1212_1', name: '反向蝴蝶机', muscle: '肩', bilateral: false, sets: makeSets(28, 5, 12) },
-            { id: 'e1212_2', name: '史密斯坐姿推肩', muscle: '肩', bilateral: false, sets: makeSets(40, 4, 12) },
-            { id: 'e1212_3', name: '绳索飞鸟', muscle: '肩', bilateral: false, sets: makeSets(2.5, 5, 12) },
-            { id: 'e1212_4', name: '绳索下压', muscle: '手臂', bilateral: false, sets: makeSets(20, 4, 12) },
-            { id: 'e1212_5', name: '坐姿哑铃弯举—正', muscle: '手臂', bilateral: false, sets: makeSets(6, 3, 12) },
-            { id: 'e1212_6', name: '坐姿哑铃弯举—开', muscle: '手臂', bilateral: false, sets: makeSets(6, 3, 12) },
-            { id: 'e1212_7', name: '坐姿锤式弯举', muscle: '手臂', bilateral: false, sets: makeSets(6, 3, 12) }
-          ]
-        },
-        {
-          id: 'd1211', date: '12·11', focus: '背&腿',
-          exercises: [
-            { id: 'e1211_1', name: '绳索下拉—反手窄距', muscle: '背', bilateral: false, sets: makeSets(40, 4, 12) },
-            { id: 'e1211_2', name: '器械高位下拉', muscle: '背', bilateral: false, sets: makeSets(75, 4, 8) },
-            { id: 'e1211_3', name: '坐姿划船—单侧', muscle: '背', bilateral: false, sets: [...makeSets(40, 2, 10), ...makeSets(40, 2, 12)] },
-            { id: 'e1211_4', name: '剪刀机—单侧', muscle: '背', bilateral: false, sets: makeSets(40, 3, 12) },
-            { id: 'e1211_5', name: '俯身哑铃提拉', muscle: '背', bilateral: true, sets: makeSets(15, 4, 12, true) },
-            { id: 'e1211_6', name: '坐姿腿屈伸', muscle: '腿', bilateral: false, sets: makeSets(65, 5, 15) },
-            { id: 'e1211_7', name: '坐姿腿弯举', muscle: '腿', bilateral: false, sets: makeSets(55, 4, 12) },
-            { id: 'e1211_8', name: '悬垂举腿', muscle: '腹', bilateral: false, sets: makeSets(0, 3, 12) },
-            { id: 'e1211_9', name: '站姿磕头', muscle: '腹', bilateral: false, sets: makeSets(70, 3, 12) }
-          ]
-        },
-        {
-          id: 'd1210', date: '12·10', focus: '胸&腹',
-          exercises: [
-            { id: 'e1210_1', name: '器械上斜推胸', muscle: '胸', bilateral: false, sets: makeSets(40, 4, 12) },
-            { id: 'e1210_2', name: '卧推哑铃', muscle: '胸', bilateral: true, sets: makeSets(25, 3, 10, true) },
-            { id: 'e1210_3', name: '器械坐姿平推', muscle: '胸', bilateral: false, sets: makeSets(60, 2, 10) },
-            { id: 'e1210_4', name: '器械下斜推胸', muscle: '胸', bilateral: false, sets: makeSets(60, 3, 8) },
-            { id: 'e1210_5', name: '蝴蝶机夹胸', muscle: '胸', bilateral: false, sets: makeSets(54, 4, 10) },
-            { id: 'e1210_6', name: '悬垂举腿', muscle: '腹', bilateral: false, sets: makeSets(0, 4, 13) },
-            { id: 'e1210_7', name: '坐姿磕头', muscle: '腹', bilateral: false, sets: makeSets(35, 4, 15) }
-          ]
-        },
-        {
-          id: 'd1208', date: '12·8', focus: '肩&手臂',
-          exercises: [
-            { id: 'e1208_1', name: '反向蝴蝶机', muscle: '肩', bilateral: false, sets: makeSets(24, 4, 12) },
-            { id: 'e1208_2', name: '绳索飞鸟', muscle: '肩', bilateral: false, sets: makeSets(2.5, 5, 12) },
-            { id: 'e1208_3', name: '坐姿前平举', muscle: '肩', bilateral: false, sets: makeSets(5, 4, 12) },
-            { id: 'e1208_4', name: '史密斯坐姿推肩', muscle: '肩', bilateral: false, sets: makeSets(30, 4, 12) },
-            { id: 'e1208_5', name: '史密斯杠铃提拉', muscle: '肩', bilateral: false, sets: makeSets(20, 4, 12) },
-            { id: 'e1208_6', name: '坐姿哑铃弯举—正', muscle: '手臂', bilateral: false, sets: makeSets(5, 3, 12) },
-            { id: 'e1208_7', name: '坐姿哑铃弯举—开', muscle: '手臂', bilateral: false, sets: makeSets(5, 3, 12) },
-            { id: 'e1208_8', name: '坐姿锤式弯举', muscle: '手臂', bilateral: false, sets: makeSets(5, 3, 12) }
-          ]
-        },
-        {
-          id: 'd1207', date: '12·7', focus: '背&腿',
-          exercises: [
-            { id: 'e1207_1', name: '器械高位下拉', muscle: '背', bilateral: false, sets: [...makeSets(70, 2, 12), ...makeSets(70, 2, 10)] },
-            { id: 'e1207_2', name: '绳索高位下拉—反手窄距', muscle: '背', bilateral: false, sets: makeSets(45, 4, 12) },
-            { id: 'e1207_3', name: '剪刀机—单侧', muscle: '背', bilateral: false, sets: makeSets(40, 4, 12) },
-            { id: 'e1207_4', name: '器械坐姿划船—上握把', muscle: '背', bilateral: false, sets: makeSets(30, 2, 10) },
-            { id: 'e1207_5', name: '器械坐姿划船—中握把', muscle: '背', bilateral: false, sets: makeSets(30, 2, 12) },
-            { id: 'e1207_6', name: '坐姿腿屈伸', muscle: '腿', bilateral: false, sets: makeSets(65, 5, 15) },
-            { id: 'e1207_7', name: '坐姿腿弯举', muscle: '腿', bilateral: false, sets: makeSets(55, 5, 12) },
-            { id: 'e1207_8', name: '器械髋外展', muscle: '腿', bilateral: false, sets: makeSets(40, 4, 15) },
-            { id: 'e1207_9', name: '器械髋内收', muscle: '腿', bilateral: false, sets: makeSets(40, 4, 15) }
-          ]
-        },
-        {
-          id: 'd1206', date: '12·6', focus: '胸&腹',
-          exercises: [
-            { id: 'e1206_1', name: '器械上斜推胸', muscle: '胸', bilateral: false, sets: makeSets(50, 4, 12) },
-            { id: 'e1206_2', name: '器械坐姿平推', muscle: '胸', bilateral: false, sets: makeSets(60, 4, 12) },
-            { id: 'e1206_3', name: '器械下斜推胸', muscle: '胸', bilateral: false, sets: makeSets(60, 4, 12) },
-            { id: 'e1206_4', name: '蝴蝶机夹胸', muscle: '胸', bilateral: false, sets: makeSets(40, 4, 10) },
-            { id: 'e1206_5', name: '悬垂举腿', muscle: '腹', bilateral: false, sets: makeSets(0, 4, 12) },
-            { id: 'e1206_6', name: '站姿磕头', muscle: '腹', bilateral: false, sets: makeSets(65, 4, 12) },
-            { id: 'e1206_7', name: '臀桥', muscle: '腿', bilateral: false, sets: makeSets(70, 4, 12) }
-          ]
-        },
-        {
-          id: 'd1205', date: '12·5', focus: '肩&手臂',
-          exercises: [
-            { id: 'e1205_1', name: '反向蝴蝶机', muscle: '肩', bilateral: false, sets: makeSets(24, 3, 12) },
-            { id: 'e1205_2', name: '史密斯坐姿推肩', muscle: '肩', bilateral: false, sets: makeSets(40, 4, 10) },
-            { id: 'e1205_3', name: '绳索飞鸟', muscle: '肩', bilateral: false, sets: makeSets(2.5, 4, 12) },
-            { id: 'e1205_4', name: '坐姿前平举', muscle: '肩', bilateral: false, sets: makeSets(5, 4, 12) },
-            { id: 'e1205_5', name: '坐姿哑铃弯举—正', muscle: '手臂', bilateral: false, sets: makeSets(5, 4, 10) },
-            { id: 'e1205_6', name: '坐姿哑铃弯举—开', muscle: '手臂', bilateral: false, sets: makeSets(5, 4, 10) },
-            { id: 'e1205_7', name: '坐姿锤式弯举', muscle: '手臂', bilateral: false, sets: makeSets(5, 4, 10) },
-            { id: 'e1205_8', name: '绳索下压', muscle: '手臂', bilateral: false, sets: makeSets(17.5, 4, 12) }
-          ]
-        },
-        {
-          id: 'd1204', date: '12·4', focus: '背&腿',
-          exercises: [
-            { id: 'e1204_1', name: '绳索高位下拉—宽距', muscle: '背', bilateral: false, sets: makeSets(60, 4, 12) },
-            { id: 'e1204_2', name: '剪刀机—单边', muscle: '背', bilateral: false, sets: makeSets(40, 4, 10) },
-            { id: 'e1204_3', name: '划船机—单边', muscle: '背', bilateral: false, sets: makeSets(35, 4, 10) },
-            { id: 'e1204_4', name: '绳索高位下拉—反手窄距', muscle: '背', bilateral: false, sets: makeSets(35, 4, 12) },
-            { id: 'e1204_5', name: '坐姿腿屈伸', muscle: '腿', bilateral: false, sets: makeSets(60, 4, 15) },
-            { id: 'e1204_6', name: '坐姿腿弯举', muscle: '腿', bilateral: false, sets: makeSets(55, 4, 15) }
-          ]
-        },
-        {
-          id: 'd1203', date: '12·3', focus: '胸&腹',
-          exercises: [
-            { id: 'e1203_1', name: '器械上斜推胸', muscle: '胸', bilateral: false, sets: makeSets(50, 4, 10) },
-            { id: 'e1203_2', name: '器械坐姿平推', muscle: '胸', bilateral: false, sets: [...makeSets(70, 3, 10), ...makeSets(60, 1, 10)] },
-            { id: 'e1203_3', name: '坐姿臂屈伸', muscle: '胸', bilateral: false, sets: makeSets(70, 4, 12) },
-            { id: 'e1203_4', name: '器械下斜推胸', muscle: '胸', bilateral: false, sets: makeSets(50, 3, 6) },
-            { id: 'e1203_5', name: '蝴蝶机夹胸', muscle: '胸', bilateral: false, sets: makeSets(47, 1, 10) },
-            { id: 'e1203_6', name: '悬垂举腿', muscle: '腹', bilateral: false, sets: makeSets(0, 4, 12) },
-            { id: 'e1203_7', name: '站立磕头', muscle: '腹', bilateral: false, sets: makeSets(70, 4, 12) }
-          ]
-        }
-      ];
+    // Remove only the untouched imported baseline; preserve any user-edited history.
+    const LEGACY_SAMPLE_FINGERPRINT = '85af59b61b45b364';
+
+    function getSessionDataFingerprint(data) {
+      const serialized = JSON.stringify(data);
+      let hash = 14695981039346656037n;
+      for (let index = 0; index < serialized.length; index += 1) {
+        hash ^= BigInt(serialized.charCodeAt(index));
+        hash = BigInt.asUintN(64, hash * 1099511628211n);
+      }
+      return hash.toString(16);
     }
 
     let sessions = loadState();
@@ -635,15 +440,18 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          if (Array.isArray(parsed)) {
             migratedExerciseNameCount = normalizeSessionExerciseNames(parsed);
+            if (parsed.length === 16 && getSessionDataFingerprint(parsed) === LEGACY_SAMPLE_FINGERPRINT) {
+              localStorage.removeItem(STORAGE_KEY);
+              migratedExerciseNameCount = 0;
+              return [];
+            }
             return parsed;
           }
         }
       } catch (e) {}
-      const initialData = getInitialData();
-      migratedExerciseNameCount = normalizeSessionExerciseNames(initialData);
-      return initialData;
+      return [];
     }
 
     function saveState() {
@@ -1462,10 +1270,34 @@
               <button type="button" data-remove-plan-item="${index}" class="shrink-0 text-xs text-rose-300">移除</button>
             </div>`).join('')}</div>`
         : '<p class="text-[11px] text-slate-500">还没有添加训练动作。</p>';
+      const matchedMembers = cloudCoachMembers.filter(member => member.coachId === cloudUser.id);
+      const membersHtml = cloudCoachMembers.length
+        ? cloudCoachMembers.map(member => {
+            const ownMatch = member.coachId === cloudUser.id;
+            const otherMatch = Boolean(member.coachId && !ownMatch);
+            return `<div data-member-row data-member-search="${escapeCloudHtml(member.email.toLowerCase())}" class="rounded-xl border border-white/10 bg-[#0B0D10]/70 p-3 space-y-2">
+              <div class="flex items-center justify-between gap-3">
+                <span class="min-w-0 break-all text-xs text-slate-200">${escapeCloudHtml(member.email)}</span>
+                ${ownMatch
+                  ? '<span class="shrink-0 text-[11px] font-semibold text-emerald-300">已匹配</span>'
+                  : otherMatch
+                    ? '<span class="shrink-0 text-[11px] font-semibold text-slate-500">已匹配其他教练</span>'
+                    : `<button type="button" data-match-member="${escapeCloudHtml(member.id)}" class="shrink-0 rounded-lg bg-sky-400 px-3 py-1.5 text-[11px] font-bold text-slate-950">匹配</button>`}
+              </div>
+              ${ownMatch ? `<div class="flex items-center gap-2">
+                <input data-member-alias="${escapeCloudHtml(member.id)}" value="${escapeCloudHtml(member.memberAlias || '')}" maxlength="80" placeholder="备注名（仅你可见）" class="min-w-0 flex-1 rounded-lg bg-[#12161C] border border-white/15 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
+                <button type="button" data-save-member-alias="${escapeCloudHtml(member.id)}" class="shrink-0 rounded-lg border border-white/10 px-2.5 py-2 text-[11px] font-semibold text-slate-300">保存备注</button>
+                <button type="button" data-unmatch-member="${escapeCloudHtml(member.id)}" class="shrink-0 rounded-lg border border-rose-400/30 bg-rose-400/10 px-2.5 py-2 text-[11px] font-semibold text-rose-300">取消匹配</button>
+              </div>` : ''}
+            </div>`;
+        }).join('')
+        : '<p class="text-xs text-slate-500">目前还没有注册的普通用户。</p>';
       const plansHtml = cloudCoachPlans.length
         ? cloudCoachPlans.map(plan => {
           const items = plan.items || [];
           const assignments = cloudCoachAssignments.filter(assignment => assignment.plan_id === plan.id);
+            const assignedMemberIds = new Set(assignments.map(assignment => assignment.user_id));
+            const assignableMembers = matchedMembers.filter(member => !assignedMemberIds.has(member.id));
           return `<article class="card-glass rounded-2xl p-4 space-y-3">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
@@ -1477,11 +1309,14 @@
             </div>
             <div class="space-y-1.5">${items.map(item => `<p class="rounded-lg bg-[#0B0D10]/70 px-3 py-2 text-xs text-slate-300">${escapeCloudHtml(formatPlanDayLabel(item.day_label))} · ${escapeCloudHtml(item.exercise_name)} · ${item.sets} × ${item.reps}</p>`).join('')}</div>
             <div class="flex gap-2">
-              <input data-assign-email="${escapeCloudHtml(plan.id)}" type="email" placeholder="使用者注册邮箱" class="min-w-0 flex-1 rounded-xl bg-[#0B0D10] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
-              <button type="button" data-assign-plan="${escapeCloudHtml(plan.id)}" class="rounded-xl bg-sky-400 px-3 py-2 text-xs font-bold text-slate-950">分配</button>
+              <select data-assign-member="${escapeCloudHtml(plan.id)}" class="min-w-0 flex-1 rounded-xl bg-[#0B0D10] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400" ${assignableMembers.length ? '' : 'disabled'}>
+                <option value="">${assignableMembers.length ? '选择已匹配用户' : '暂无可分配用户'}</option>
+                ${assignableMembers.map(member => `<option value="${escapeCloudHtml(member.id)}">${escapeCloudHtml(member.memberAlias ? `${member.memberAlias} · ` : '')}${escapeCloudHtml(member.email)}</option>`).join('')}
+              </select>
+              <button type="button" data-assign-plan="${escapeCloudHtml(plan.id)}" class="rounded-xl bg-sky-400 px-3 py-2 text-xs font-bold text-slate-950" ${assignableMembers.length ? '' : 'disabled'}>分配</button>
             </div>
             ${assignments.length ? `<div class="space-y-1 border-t border-white/10 pt-2">${assignments.map(assignment => `
-              <p class="text-[11px] text-slate-400">${escapeCloudHtml(assignment.email || '未知邮箱')} · 已完成 ${assignment.completed_count}/${items.length} 项</p>`).join('')}</div>` : ''}
+              <p class="text-[11px] text-slate-400">${escapeCloudHtml(assignment.memberAlias ? `${assignment.memberAlias} · ` : '')}${escapeCloudHtml(assignment.email || '未知邮箱')} · 已完成 ${assignment.completed_count}/${items.length} 项</p>`).join('')}</div>` : ''}
           </article>`;
         }).join('')
         : '<p class="text-xs text-slate-500">还没有创建计划。</p>';
@@ -1492,6 +1327,15 @@
             <div><h3 class="text-sm font-bold text-white">教练工作台</h3><p class="mt-1 text-[11px] text-slate-400">${escapeCloudHtml(cloudUser.email || '')}</p></div>
             <button id="btnCloudSignOut" type="button" class="rounded-xl bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-slate-300">退出</button>
           </div>
+          <section class="space-y-3 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-xs font-bold text-slate-200">成员管理</h3>
+              <span class="text-[10px] text-slate-500">${matchedMembers.length} 位已匹配</span>
+            </div>
+            <input id="coachMemberFilter" type="search" placeholder="搜索用户邮箱" class="w-full rounded-lg bg-[#0B0D10] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
+            <div class="max-h-64 space-y-2 overflow-y-auto">${membersHtml}</div>
+            <p class="text-[10px] leading-relaxed text-slate-500">用户一次只能匹配一位教练。取消匹配后，对方将无法继续查看你的计划；已有训练记录会保留。</p>
+          </section>
           <label class="block space-y-1"><span class="text-xs text-slate-400">计划名称</span><input id="planDraftTitle" value="${escapeCloudHtml(planDraftTitle)}" maxlength="120" class="w-full rounded-xl bg-[#0B0D10] border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400"></label>
           <label class="block space-y-1"><span class="text-xs text-slate-400">计划说明</span><textarea id="planDraftDescription" rows="2" maxlength="1000" class="w-full rounded-xl bg-[#0B0D10] border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400">${escapeCloudHtml(planDraftDescription)}</textarea></label>
           <div class="space-y-2 rounded-xl border border-white/10 bg-white/[0.025] p-3">
@@ -1512,25 +1356,66 @@
         <section class="space-y-3"><h3 class="text-sm font-extrabold text-white">已创建的计划</h3>${plansHtml}</section>`;
     }
 
+    function getPlanItemPerformedSets(item, completion) {
+      const savedSets = Array.isArray(completion?.performed_sets) ? completion.performed_sets : [];
+      const setCount = Math.max(1, Number(item.sets) || 1);
+      return Array.from({ length: setCount }, (_, index) => {
+        const savedSet = savedSets[index];
+        return {
+          weight: Number(savedSet?.weight ?? item.target_weight ?? 0) || 0,
+          reps: Math.max(1, Number(savedSet?.reps ?? item.reps) || 1),
+          done: savedSet ? savedSet.done === true : completion?.completed === true
+        };
+      });
+    }
+
     function renderMemberPlansView(feedback) {
       const assignmentsHtml = cloudMemberAssignments.length
         ? cloudMemberAssignments.map(entry => {
-          const completedByItem = new Map(entry.completions.map(completion => [completion.item_id, completion.completed]));
-          const completedCount = entry.items.filter(item => completedByItem.get(item.id) === true).length;
-          const planStatus = entry.items.length > 0 && completedCount === entry.items.length ? '已完成' : '进行中';
+          const completionByItem = new Map(entry.completions.map(completion => [completion.item_id, completion]));
+          const itemSets = entry.items.map(item => ({
+            item,
+            sets: getPlanItemPerformedSets(item, completionByItem.get(item.id))
+          }));
+          const totalSetCount = itemSets.reduce((sum, item) => sum + item.sets.length, 0);
+          const completedSetCount = itemSets.reduce((sum, item) => sum + item.sets.filter(set => set.done).length, 0);
+          const planStatus = totalSetCount > 0 && completedSetCount === totalSetCount ? '已完成' : '进行中';
           return `<article class="card-glass rounded-2xl p-4 space-y-3">
             <div><h3 class="text-sm font-extrabold text-white">${escapeCloudHtml(entry.plan?.title || '训练计划')}</h3>
               ${entry.plan?.description ? `<p class="mt-1 whitespace-pre-wrap text-xs text-slate-400">${escapeCloudHtml(entry.plan.description)}</p>` : ''}
-              <p class="mt-1 text-[11px] text-slate-500">教练：${escapeCloudHtml(entry.coachEmail || '未知')} · ${planStatus}（${completedCount}/${entry.items.length} 项）</p>
+              <p class="mt-1 text-[11px] text-slate-500">教练：${escapeCloudHtml(entry.coachEmail || '未知')} · ${planStatus}（${completedSetCount}/${totalSetCount} 组）</p>
             </div>
-            <div class="space-y-2">${entry.items.map(item => {
-              const isComplete = completedByItem.get(item.id) === true;
-              return `<button type="button" data-toggle-completion="${escapeCloudHtml(entry.assignment.id)}" data-item-id="${escapeCloudHtml(item.id)}" data-completed="${isComplete}" class="flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left ${isComplete ? 'border-emerald-400/30 bg-emerald-400/10' : 'border-white/10 bg-[#0B0D10]/70'}">
-                <span class="min-w-0"><span class="block text-xs font-semibold ${isComplete ? 'text-emerald-200' : 'text-slate-200'}">${escapeCloudHtml(formatPlanDayLabel(item.day_label))} · ${escapeCloudHtml(item.exercise_name)}</span>
-                  <span class="mt-1 block text-[11px] text-slate-400">${escapeCloudHtml(item.muscle)} · ${item.sets} 组 × ${item.reps} 次${item.target_weight === null ? '' : ` · 目标 ${item.target_weight} kg`}${item.notes ? ` · ${escapeCloudHtml(item.notes)}` : ''}</span></span>
-                <span class="shrink-0 text-xs ${isComplete ? 'text-emerald-300' : 'text-slate-500'}">${isComplete ? '已完成' : '标记完成'}</span>
-              </button>`;
-            }).join('')}</div>
+            <div class="space-y-3">${itemSets.map(({ item, sets }) => `
+              <article data-plan-item-card data-assignment-id="${escapeCloudHtml(entry.assignment.id)}" data-item-id="${escapeCloudHtml(item.id)}" class="rounded-xl border border-white/10 bg-[#0B0D10]/70 p-3 space-y-3">
+                <div>
+                  <p class="text-xs font-semibold text-slate-200">${escapeCloudHtml(formatPlanDayLabel(item.day_label))} · ${escapeCloudHtml(item.exercise_name)}</p>
+                  <p class="mt-1 text-[11px] text-slate-400">${escapeCloudHtml(item.muscle)} · 计划 ${item.sets} 组 × ${item.reps} 次${item.target_weight === null ? '' : ` · 目标 ${item.target_weight} kg`}${item.notes ? ` · ${escapeCloudHtml(item.notes)}` : ''}</p>
+                </div>
+                <div class="space-y-2">${sets.map((set, index) => `
+                  <div class="rounded-lg border border-white/5 bg-white/[0.025] p-2.5 space-y-2">
+                    <div class="flex items-center justify-between gap-3">
+                      <span class="text-[11px] font-semibold text-slate-400">第 ${index + 1} 组</span>
+                      <label class="inline-flex items-center gap-1.5 text-[11px] ${set.done ? 'text-emerald-300' : 'text-slate-400'}">
+                        <input type="checkbox" data-plan-set-done="${index}" ${set.done ? 'checked' : ''} class="h-4 w-4 accent-emerald-400">
+                        完成
+                      </label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                      <label class="block space-y-1">
+                        <span class="text-[10px] text-slate-500">重量 (kg)</span>
+                        <input type="number" min="0" step="0.5" data-plan-set-weight="${index}" value="${set.weight}" class="w-full min-w-0 rounded-lg bg-[#12161C] border border-white/15 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+                      </label>
+                      <label class="block space-y-1">
+                        <span class="text-[10px] text-slate-500">次数</span>
+                        <input type="number" min="1" data-plan-set-reps="${index}" value="${set.reps}" class="w-full min-w-0 rounded-lg bg-[#12161C] border border-white/15 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+                      </label>
+                    </div>
+                  </div>`).join('')}</div>
+                <div class="flex items-center justify-between gap-3">
+                  <p data-plan-item-save-message class="min-w-0 text-[10px] text-rose-300"></p>
+                  <button type="button" data-save-plan-item class="shrink-0 rounded-lg bg-emerald-400 px-3 py-2 text-[11px] font-bold text-slate-950">保存训练记录</button>
+                </div>
+              </article>`).join('')}</div>
           </article>`;
         }).join('')
         : '<p class="text-xs text-slate-500">目前还没有分配给你的训练计划。</p>';
@@ -1540,13 +1425,28 @@
             <div><h3 class="text-sm font-bold text-white">我的训练计划</h3><p class="mt-1 text-[11px] text-slate-400">${escapeCloudHtml(cloudUser.email || '')}</p></div>
             <button id="btnCloudSignOut" type="button" class="rounded-xl bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-slate-300">退出</button>
           </div>
-          <p class="text-[11px] leading-relaxed text-slate-400">点选动作可记录或取消完成。这里记录的是计划完成情况；个人训练日志仍保存在当前浏览器。</p>
+          <p class="text-[11px] leading-relaxed text-slate-400">每组可分别调整重量、次数并标记完成；保存后教练可查看进度。个人训练日志仍保存在当前浏览器。</p>
         </section>
         <section class="space-y-3">${assignmentsHtml}</section>`;
     }
 
     function bindCloudDashboardEvents(root) {
       root.querySelector('#btnCloudSignOut')?.addEventListener('click', signOutCloudUser);
+      root.querySelector('#coachMemberFilter')?.addEventListener('input', event => {
+        const query = event.target.value.trim().toLowerCase();
+        root.querySelectorAll('[data-member-row]').forEach(row => {
+          row.classList.toggle('hidden', !row.dataset.memberSearch.includes(query));
+        });
+      });
+      root.querySelectorAll('[data-match-member]').forEach(button => {
+        button.addEventListener('click', () => matchCloudMember(button.dataset.matchMember, button));
+      });
+      root.querySelectorAll('[data-save-member-alias]').forEach(button => {
+        button.addEventListener('click', () => saveCloudMemberAlias(button.dataset.saveMemberAlias, button));
+      });
+      root.querySelectorAll('[data-unmatch-member]').forEach(button => {
+        button.addEventListener('click', () => unmatchCloudMember(button.dataset.unmatchMember, button));
+      });
       root.querySelector('#planDraftTitle')?.addEventListener('input', event => {
         planDraftTitle = event.target.value;
       });
@@ -1585,8 +1485,15 @@
       root.querySelectorAll('[data-delete-cloud-plan]').forEach(button => {
         button.addEventListener('click', () => deleteCloudPlan(button.dataset.deleteCloudPlan, button));
       });
-      root.querySelectorAll('[data-toggle-completion]').forEach(button => {
-        button.addEventListener('click', () => toggleCloudPlanCompletion(button));
+      root.querySelectorAll('[data-save-plan-item]').forEach(button => {
+        button.addEventListener('click', () => saveCloudPlanItemPerformance(button.closest('[data-plan-item-card]'), button));
+      });
+      root.querySelectorAll('[data-plan-set-done]').forEach(input => {
+        input.addEventListener('change', () => {
+          const card = input.closest('[data-plan-item-card]');
+          const saveButton = card?.querySelector('[data-save-plan-item]');
+          if (card && saveButton) saveCloudPlanItemPerformance(card, saveButton);
+        });
       });
     }
 
@@ -1632,6 +1539,7 @@
       cloudProfile = null;
       cloudCoachPlans = [];
       cloudCoachAssignments = [];
+      cloudCoachMembers = [];
       cloudMemberAssignments = [];
       cloudMessage = '已退出登录。';
       renderCloudPlans();
@@ -1661,13 +1569,21 @@
             : [];
           const assignments = await queryCloudData(cloudClient.from('plan_assignments').select('*').eq('assigned_by', cloudUser.id).order('assigned_at', { ascending: false }));
           const assignmentIds = assignments.map(assignment => assignment.id);
-          const memberIds = [...new Set(assignments.map(assignment => assignment.user_id))];
-          const [profiles, completions] = await Promise.all([
-            memberIds.length ? queryCloudData(cloudClient.from('profiles').select('id,email').in('id', memberIds)) : [],
+          const [profiles, matches, notes, completions] = await Promise.all([
+            queryCloudData(cloudClient.from('profiles').select('id,email,role').eq('role', 'member').order('email')),
+            queryCloudData(cloudClient.from('coach_members').select('member_id,coach_id')),
+            queryCloudData(cloudClient.from('coach_member_notes').select('member_id,member_alias').eq('coach_id', cloudUser.id)),
             assignmentIds.length ? queryCloudData(cloudClient.from('plan_item_completions').select('assignment_id,item_id,completed').in('assignment_id', assignmentIds)) : []
           ]);
           if (loadVersion !== cloudLoadVersion) return;
           const profileById = new Map(profiles.map(member => [member.id, member]));
+          const matchByMemberId = new Map(matches.map(match => [match.member_id, match]));
+          const aliasByMemberId = new Map(notes.map(note => [note.member_id, note.member_alias]));
+          cloudCoachMembers = profiles.map(member => ({
+            ...member,
+            coachId: matchByMemberId.get(member.id)?.coach_id || null,
+            memberAlias: aliasByMemberId.get(member.id) || ''
+          }));
           const itemsByPlan = new Map();
           items.forEach(item => itemsByPlan.set(item.plan_id, [...(itemsByPlan.get(item.plan_id) || []), item]));
           const completedByAssignment = new Map();
@@ -1678,6 +1594,7 @@
           cloudCoachAssignments = assignments.map(assignment => ({
             ...assignment,
             email: profileById.get(assignment.user_id)?.email || '',
+            memberAlias: aliasByMemberId.get(assignment.user_id) || '',
             completed_count: completedByAssignment.get(assignment.id) || 0
           }));
         } else {
@@ -1760,31 +1677,101 @@
       }
     }
 
+    async function matchCloudMember(memberId, button) {
+      button.disabled = true;
+      try {
+        const { error } = await cloudClient.from('coach_members').insert({
+          coach_id: cloudUser.id,
+          member_id: memberId
+        });
+        if (error) {
+          if (error.code === '23505') throw new Error('该用户已匹配其他教练，暂时无法匹配。');
+          throw new Error(error.message);
+        }
+        await refreshCloudAccount();
+        cloudMessage = '用户已匹配。现在可以给该用户分配训练计划。';
+        renderCloudPlans();
+      } catch (error) {
+        cloudMessage = `匹配失败：${error.message}`;
+        renderCloudPlans();
+      }
+    }
+
+    async function saveCloudMemberAlias(memberId, button) {
+      const member = cloudCoachMembers.find(item => item.id === memberId && item.coachId === cloudUser.id);
+      const input = document.querySelector(`[data-member-alias="${CSS.escape(memberId)}"]`);
+      if (!member || !input) return;
+      const memberAlias = input.value.trim();
+      button.disabled = true;
+      try {
+        if (memberAlias) {
+          const { error } = await cloudClient.from('coach_member_notes').upsert({
+            coach_id: cloudUser.id,
+            member_id: memberId,
+            member_alias: memberAlias,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'coach_id,member_id' });
+          if (error) throw new Error(error.message);
+        } else {
+          const { error } = await cloudClient.from('coach_member_notes')
+            .delete()
+            .eq('coach_id', cloudUser.id)
+            .eq('member_id', memberId);
+          if (error) throw new Error(error.message);
+        }
+        await refreshCloudAccount();
+        cloudMessage = memberAlias ? '备注名已保存。' : '备注名已清除。';
+        renderCloudPlans();
+      } catch (error) {
+        cloudMessage = `保存备注失败：${error.message}`;
+        renderCloudPlans();
+      }
+    }
+
+    async function unmatchCloudMember(memberId, button) {
+      const member = cloudCoachMembers.find(item => item.id === memberId && item.coachId === cloudUser.id);
+      if (!member) return;
+      const warning = `确定取消与 ${member.email} 的匹配吗？对方将无法继续查看你分配的计划，但已有训练记录会保留。`;
+      if (!window.confirm(warning)) return;
+      if (!window.confirm(`再次确认：取消匹配 ${member.email}？`)) return;
+      button.disabled = true;
+      try {
+        const { error } = await cloudClient.from('coach_members')
+          .delete()
+          .eq('coach_id', cloudUser.id)
+          .eq('member_id', memberId);
+        if (error) throw new Error(error.message);
+        await refreshCloudAccount();
+        cloudMessage = '已取消匹配。该用户现在可以匹配其他教练，原有训练记录已保留。';
+        renderCloudPlans();
+      } catch (error) {
+        cloudMessage = `取消匹配失败：${error.message}`;
+        renderCloudPlans();
+      }
+    }
+
     async function assignCloudPlan(planId, button) {
-      const input = document.querySelector(`[data-assign-email="${CSS.escape(planId)}"]`);
-      const email = input?.value.trim().toLowerCase();
-      if (!email) {
-        cloudMessage = '请输入使用者注册邮箱。';
+      const select = document.querySelector(`[data-assign-member="${CSS.escape(planId)}"]`);
+      const memberId = select?.value;
+      const member = cloudCoachMembers.find(item => item.id === memberId && item.coachId === cloudUser.id);
+      if (!member) {
+        cloudMessage = '请选择一位已匹配的用户。';
         renderCloudPlans();
         return;
       }
       button.disabled = true;
       try {
-        const { data: member, error: memberError } = await cloudClient
-          .from('profiles')
-          .select('id,role')
-          .eq('email', email)
-          .maybeSingle();
-        if (memberError) throw new Error(memberError.message);
-        if (!member || member.role !== 'member') throw new Error('找不到该邮箱对应的普通使用者账号。请确认对方已注册并验证邮箱。');
         const { error } = await cloudClient.from('plan_assignments').insert({
           plan_id: planId,
           user_id: member.id,
           assigned_by: cloudUser.id
         });
-        if (error) throw new Error(error.message);
+        if (error) {
+          if (error.code === '23505') throw new Error('该计划已分配给这位用户。');
+          throw new Error(error.message);
+        }
         await refreshCloudAccount();
-        cloudMessage = '计划已分配。';
+        cloudMessage = `已将计划分配给 ${member.memberAlias || member.email}。`;
         renderCloudPlans();
       } catch (error) {
         cloudMessage = `分配失败：${error.message}`;
@@ -1809,26 +1796,55 @@
       }
     }
 
-    async function toggleCloudPlanCompletion(button) {
-      button.disabled = true;
-      const assignmentId = button.dataset.toggleCompletion;
-      const itemId = button.dataset.itemId;
-      const completed = button.dataset.completed !== 'true';
+    async function saveCloudPlanItemPerformance(card, saveButton) {
+      if (!card || !saveButton) return;
+      const assignmentId = card.dataset.assignmentId;
+      const itemId = card.dataset.itemId;
+      const entry = cloudMemberAssignments.find(item => item.assignment.id === assignmentId);
+      if (!entry || !entry.items.some(item => item.id === itemId)) return;
+      const setInputs = [...card.querySelectorAll('[data-plan-set-weight]')];
+      const performedSets = setInputs.map(weightInput => {
+        const index = weightInput.dataset.planSetWeight;
+        const repsInput = card.querySelector(`[data-plan-set-reps="${index}"]`);
+        const doneInput = card.querySelector(`[data-plan-set-done="${index}"]`);
+        return {
+          weight: Math.max(0, Number(weightInput.value) || 0),
+          reps: Math.max(1, Number(repsInput?.value) || 1),
+          done: doneInput?.checked === true
+        };
+      });
+      if (!performedSets.length) return;
+      const completed = performedSets.every(set => set.done);
+      const controls = [...card.querySelectorAll('input, [data-save-plan-item]')];
+      controls.forEach(control => { control.disabled = true; });
+      saveButton.textContent = '正在保存…';
+      const message = card.querySelector('[data-plan-item-save-message]');
+      if (message) message.textContent = '';
       try {
         const { error } = await cloudClient.from('plan_item_completions').upsert({
           assignment_id: assignmentId,
           item_id: itemId,
           user_id: cloudUser.id,
           completed,
+          performed_sets: performedSets,
           updated_at: new Date().toISOString()
         }, { onConflict: 'assignment_id,item_id' });
         if (error) throw new Error(error.message);
-        await refreshCloudAccount();
-        cloudMessage = completed ? '已记录动作完成。' : '已取消动作完成记录。';
+        const completion = {
+          assignment_id: assignmentId,
+          item_id: itemId,
+          user_id: cloudUser.id,
+          completed,
+          performed_sets: performedSets,
+          updated_at: new Date().toISOString()
+        };
+        entry.completions = [...entry.completions.filter(item => item.item_id !== itemId), completion];
+        cloudMessage = '训练记录已保存。';
         renderCloudPlans();
       } catch (error) {
-        cloudMessage = `更新失败：${error.message}`;
-        renderCloudPlans();
+        controls.forEach(control => { control.disabled = false; });
+        saveButton.textContent = '重试保存';
+        if (message) message.textContent = `保存失败：${error.message}`;
       }
     }
 
@@ -1848,6 +1864,7 @@
             cloudProfile = null;
             cloudCoachPlans = [];
             cloudCoachAssignments = [];
+            cloudCoachMembers = [];
             cloudMemberAssignments = [];
             cloudMessage = '';
             if (cloudUser) {

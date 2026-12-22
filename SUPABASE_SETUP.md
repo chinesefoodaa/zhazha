@@ -2,13 +2,17 @@
 
 The site remains hosted on GitHub Pages. Supabase provides email/password
 authentication and cloud storage for coach-created workout plans, assignments,
-and completion status. Existing personal workout logs remain in each browser's
-local storage.
+per-set training results, and coach/member matches. Existing personal workout
+logs remain in each browser's local storage.
 
 ## Configure Supabase
 
 1. Create a Supabase project.
 2. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql).
+   When updating an existing project, run the updated schema in SQL Editor
+   before using the new coach/member features. It adds the match and per-set
+   result tables/columns and links existing members to the coach who most
+   recently assigned them a plan.
 3. In **Authentication → URL Configuration**, set the Site URL to
    `https://chinesefoodaa.github.io/zhazha/` and add that URL to the redirect
    allow list.
@@ -27,6 +31,41 @@ local storage.
    This key is intended for browser use. Never put a `service_role` key in this
    repository or in the page.
 
+## Apply the schema to Supabase
+
+For an existing project, rerun the updated `supabase/schema.sql` before using
+the new coach/member features:
+
+1. Sign in to the Supabase Dashboard and select the project used by the site.
+2. Open **SQL Editor**, choose **New query**, then open this repository's
+    `supabase/schema.sql` and copy the entire file into the query editor.
+3. Click **Run** and wait for Supabase to report that the query succeeded. Run
+    the complete file, not just the newly added statements.
+4. Confirm the new objects exist with:
+
+    ```sql
+    select
+      to_regclass('public.coach_members') as coach_members,
+      to_regclass('public.coach_member_notes') as coach_member_notes,
+      to_regclass('public.app_schema_migrations') as schema_migrations;
+
+    select column_name
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'plan_item_completions'
+      and column_name = 'performed_sets';
+
+    select version, applied_at
+    from public.app_schema_migrations
+    where version = 1;
+    ```
+
+The schema creates the coach/member matching and private-note tables, adds
+per-set results, refreshes row-level security policies, and links existing
+members to the coach who most recently assigned them a plan. It does not erase
+workout plans or training records. It is safe to rerun: the legacy-member
+backfill is recorded once in `app_schema_migrations`.
+
 ## Set up the coach account
 
 1. Open the website, choose **训练计划**, and sign up using the coach's email.
@@ -39,9 +78,18 @@ local storage.
    where email = lower('coach@example.com');
    ```
 
-4. Other users sign up with their email before the coach can assign a plan to
-   them. The coach can then find them by their registered email.
+4. Other users sign up before the coach can match them. In **成员管理**, the
+   coach can choose a registered account from the list, add a coach-only
+   display name, and match the account. A member can be matched to only one
+   coach at a time; each coach account can manage its own matched members.
+5. Assign plans from the matched-member selector on each plan. Members can
+   change weight and reps for each set and mark sets complete individually.
+   Cancelling a match requires two confirmations; it hides that coach's plans
+   from the member but keeps assignments and training results for historical
+   reference. The member can then match with another coach.
 
-Row Level Security is enabled for every application table. Members can read
-their own assignments and update their own completion status; coaches can
-manage their own plans and see progress for their assignments.
+Row Level Security is enabled for every application table. Coaches can browse
+registered member emails, but a member's display name is private to the coach
+who set it. Members can read plans only from their currently matched coach and
+update their own per-set results; coaches can manage their own plans and see
+progress for their assignments.
