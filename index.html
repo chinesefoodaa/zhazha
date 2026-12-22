@@ -626,6 +626,7 @@
     let analyticsMuscle = '胸';
     let analyticsExName = '';
     let muscleVolumePeriod = 'week';
+    let muscleVolumeTrendMuscle = '胸';
     let libraryMuscleFilter = '全部';
     let editingLibOriginalName = '';
 
@@ -849,11 +850,10 @@
       return points;
     }
 
-    function buildMuscleVolumeTrendSVG(points, colors) {
-      const values = points.flatMap(point => MUSCLE_GROUPS.map(muscle => point.volumes[muscle]));
-      const peak = Math.max(...values, 0);
+    function buildMuscleVolumeTrendSVG(points, muscle, color) {
+      const peak = Math.max(...points.map(point => point.volumes[muscle]), 0);
       if (peak <= 0) {
-        return '<div class="h-full flex items-center justify-center text-xs text-slate-500">所选时段暂无有效容量记录</div>';
+        return `<div class="h-full flex items-center justify-center text-xs text-slate-500">所选时段暂无${muscle}部位容量记录</div>`;
       }
 
       const width = 360, height = 150, padLeft = 42, padRight = 8, padTop = 16, padBottom = 24;
@@ -878,18 +878,15 @@
         if (index % labelStep !== 0 && index !== points.length - 1) return '';
         return `<text x="${getX(index).toFixed(1)}" y="${height - 4}" text-anchor="middle" fill="#94a3b8" font-size="8">${point.label}</text>`;
       }).join('');
-      const lines = MUSCLE_GROUPS.map(muscle => {
-        const line = points.map((point, index) =>
-          `${index === 0 ? 'M' : 'L'} ${getX(index).toFixed(1)} ${getY(point.volumes[muscle]).toFixed(1)}`
-        ).join(' ');
-        const dots = points.length <= 12
-          ? points.map((point, index) => `<circle cx="${getX(index).toFixed(1)}" cy="${getY(point.volumes[muscle]).toFixed(1)}" r="2.5" fill="${colors[muscle]}" />`).join('')
-          : '';
-        return `<path d="${line}" fill="none" stroke="${colors[muscle]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />${dots}`;
-      }).join('');
+      const line = points.map((point, index) =>
+        `${index === 0 ? 'M' : 'L'} ${getX(index).toFixed(1)} ${getY(point.volumes[muscle]).toFixed(1)}`
+      ).join(' ');
+      const dots = points.length <= 12
+        ? points.map((point, index) => `<circle cx="${getX(index).toFixed(1)}" cy="${getY(point.volumes[muscle]).toFixed(1)}" r="2.5" fill="${color}" />`).join('')
+        : '';
 
-      return `<svg viewBox="0 0 ${width} ${height}" class="h-full w-full overflow-visible" role="img" aria-label="各部位训练容量趋势，单位千克">
-        ${yAxis}${xLabels}${lines}
+      return `<svg viewBox="0 0 ${width} ${height}" class="h-full w-full overflow-visible" role="img" aria-label="${muscle}部位训练容量趋势，单位千克">
+        ${yAxis}${xLabels}<path d="${line}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />${dots}
       </svg>`;
     }
 
@@ -917,12 +914,18 @@
         };
       });
       const points = getMuscleVolumeTrendPoints(muscleVolumePeriod);
-      document.getElementById('muscleVolumeTrendChart').innerHTML = buildMuscleVolumeTrendSVG(points, colors);
+      document.getElementById('muscleVolumeTrendChart').innerHTML = buildMuscleVolumeTrendSVG(points, muscleVolumeTrendMuscle, colors[muscleVolumeTrendMuscle]);
       document.getElementById('muscleVolumeTrendLegend').innerHTML = MUSCLE_GROUPS.map(muscle => `
-        <span class="inline-flex items-center gap-1 text-[10px] text-slate-400">
+        <button type="button" data-trend-muscle="${muscle}" aria-pressed="${muscle === muscleVolumeTrendMuscle}" class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${muscle === muscleVolumeTrendMuscle ? 'border-white/20 bg-white/[0.08] text-white' : 'border-transparent text-slate-400 hover:border-white/10 hover:text-white'}">
           <span class="h-2 w-2 rounded-full" style="background:${colors[muscle]}"></span>${muscle}
-        </span>
+        </button>
       `).join('');
+      document.querySelectorAll('[data-trend-muscle]').forEach(button => {
+        button.onclick = () => {
+          muscleVolumeTrendMuscle = button.dataset.trendMuscle;
+          renderMuscleVolumeTrend();
+        };
+      });
     }
 
     // 渲染动作数据分析页
