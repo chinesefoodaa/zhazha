@@ -851,7 +851,8 @@
     }
 
     function buildMuscleVolumeTrendSVG(points, muscle, color) {
-      const peak = Math.max(...points.map(point => point.volumes[muscle]), 0);
+      const activePoints = points.filter(point => point.volumes[muscle] > 0);
+      const peak = Math.max(...activePoints.map(point => point.volumes[muscle]), 0);
       if (peak <= 0) {
         return `<div class="h-full flex items-center justify-center text-xs text-slate-500">所选时段暂无${muscle}部位容量记录</div>`;
       }
@@ -863,9 +864,9 @@
       const niceFraction = [1, 2, 2.5, 5, 10].find(value => value >= fraction) || 10;
       const tickStep = niceFraction * magnitude;
       const axisMax = Math.ceil(peak / tickStep) * tickStep;
-      const getX = index => points.length === 1
+      const getX = index => activePoints.length === 1
         ? (padLeft + width - padRight) / 2
-        : padLeft + (index / (points.length - 1)) * (width - padLeft - padRight);
+        : padLeft + (index / (activePoints.length - 1)) * (width - padLeft - padRight);
       const getY = value => height - padBottom - (value / axisMax) * (height - padTop - padBottom);
       const yAxis = Array.from({ length: Math.round(axisMax / tickStep) + 1 }, (_, index) => {
         const value = index * tickStep;
@@ -873,16 +874,16 @@
         return `<line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${width - padRight}" y2="${y.toFixed(1)}" stroke="#475569" stroke-opacity="0.35" stroke-dasharray="2 3" />
           <text x="${padLeft - 5}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="8">${Math.round(value).toLocaleString()}</text>`;
       }).join('');
-      const labelStep = points.length > 12 ? Math.ceil(points.length / 6) : 1;
-      const xLabels = points.map((point, index) => {
-        if (index % labelStep !== 0 && index !== points.length - 1) return '';
+      const labelStep = activePoints.length > 12 ? Math.ceil(activePoints.length / 6) : 1;
+      const xLabels = activePoints.map((point, index) => {
+        if (index % labelStep !== 0 && index !== activePoints.length - 1) return '';
         return `<text x="${getX(index).toFixed(1)}" y="${height - 4}" text-anchor="middle" fill="#94a3b8" font-size="8">${point.label}</text>`;
       }).join('');
-      const line = points.map((point, index) =>
+      const line = activePoints.map((point, index) =>
         `${index === 0 ? 'M' : 'L'} ${getX(index).toFixed(1)} ${getY(point.volumes[muscle]).toFixed(1)}`
       ).join(' ');
-      const dots = points.length <= 12
-        ? points.map((point, index) => `<circle cx="${getX(index).toFixed(1)}" cy="${getY(point.volumes[muscle]).toFixed(1)}" r="2.5" fill="${color}" />`).join('')
+      const dots = activePoints.length <= 12
+        ? activePoints.map((point, index) => `<circle cx="${getX(index).toFixed(1)}" cy="${getY(point.volumes[muscle]).toFixed(1)}" r="2.5" fill="${color}" />`).join('')
         : '';
 
       return `<svg viewBox="0 0 ${width} ${height}" class="h-full w-full overflow-visible" role="img" aria-label="${muscle}部位训练容量趋势，单位千克">
