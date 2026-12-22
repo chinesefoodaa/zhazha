@@ -124,6 +124,23 @@ $$;
 revoke all on function public.is_coach(uuid) from public;
 grant execute on function public.is_coach(uuid) to authenticated;
 
+create or replace function public.coach_owns_plan(_plan_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.workout_plans
+    where id = _plan_id and created_by = auth.uid()
+  );
+$$;
+
+revoke all on function public.coach_owns_plan(uuid) from public;
+grant execute on function public.coach_owns_plan(uuid) to authenticated;
+
 create or replace function public.sync_profile_from_auth_user()
 returns trigger
 language plpgsql
@@ -306,10 +323,7 @@ create policy "Coaches assign their plans to members"
   with check (
     assigned_by = auth.uid()
     and public.is_coach(auth.uid())
-    and exists (
-      select 1 from public.workout_plans p
-      where p.id = plan_assignments.plan_id and p.created_by = auth.uid()
-    )
+    and public.coach_owns_plan(plan_id)
     and exists (
       select 1 from public.profiles m
       where m.id = plan_assignments.user_id and m.role = 'member'
@@ -328,10 +342,7 @@ create policy "Coaches update their assignments"
   with check (
     assigned_by = auth.uid()
     and public.is_coach(auth.uid())
-    and exists (
-      select 1 from public.workout_plans p
-      where p.id = plan_assignments.plan_id and p.created_by = auth.uid()
-    )
+    and public.coach_owns_plan(plan_id)
     and exists (
       select 1 from public.profiles m
       where m.id = plan_assignments.user_id and m.role = 'member'
