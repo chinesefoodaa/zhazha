@@ -159,6 +159,22 @@
     <!-- 动作数据分析页（左上角显示返回按钮） -->
     <div id="analyticsView" class="hidden space-y-4">
       <section class="card-glass rounded-2xl p-4 space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-extrabold text-white">各部位训练容量趋势</h2>
+            <p id="muscleVolumeTrendHint" class="mt-1 text-[11px] text-slate-400"></p>
+          </div>
+          <div class="flex shrink-0 rounded-xl bg-[#0B0D10] p-1" role="group" aria-label="部位容量趋势时间范围">
+            <button type="button" data-muscle-volume-period="week" class="rounded-lg px-2.5 py-1 text-xs font-semibold">周</button>
+            <button type="button" data-muscle-volume-period="month" class="rounded-lg px-2.5 py-1 text-xs font-semibold">月</button>
+            <button type="button" data-muscle-volume-period="year" class="rounded-lg px-2.5 py-1 text-xs font-semibold">年</button>
+          </div>
+        </div>
+        <div id="muscleVolumeTrendChart" class="h-44 w-full"></div>
+        <div id="muscleVolumeTrendLegend" class="flex flex-wrap gap-x-3 gap-y-1.5"></div>
+      </section>
+
+      <section class="card-glass rounded-2xl p-4 space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-extrabold text-white">选择部位与动作</h2>
           <span id="analyticsTrendBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-lg"></span>
@@ -206,9 +222,8 @@
   </main>
 
   <div id="dayActionBar" class="fixed inset-x-0 bottom-0 z-30 hidden border-t border-white/10 bg-[#0B0D10]/90 backdrop-blur-md" style="padding-bottom: env(safe-area-inset-bottom, 0px)">
-    <div class="max-w-3xl mx-auto px-4 py-2 flex items-center justify-between gap-3">
-      <span class="text-xs font-semibold text-slate-400">训练动作</span>
-      <button id="btnAddEx" type="button" class="px-5 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-bold text-xs hover:bg-emerald-300 active:scale-95 transition">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-center">
+      <button id="btnAddEx" type="button" class="w-full max-w-md px-5 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-bold text-xs hover:bg-emerald-300 active:scale-95 transition">
         + 加动作
       </button>
     </div>
@@ -235,7 +250,7 @@
             <label class="text-xs text-slate-400">从历史动作中选取</label>
             <span id="presetCount" class="text-[11px] text-emerald-400/90"></span>
           </div>
-          <div id="exPresetList" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 rounded-xl bg-[#0B0D10] border border-white/10"></div>
+          <div id="exPresetList" class="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto p-2 rounded-xl bg-[#0B0D10] border border-white/10"></div>
         </div>
         <div>
           <label id="exNameLabel" class="block text-xs text-slate-400 mb-1">动作名称（可直接点选上方，或输入新动作加入库）</label>
@@ -250,13 +265,13 @@
             <label class="block text-xs text-slate-400 mb-1">组数</label>
             <input id="inputExSets" type="number" min="1" value="4" class="w-full px-3 py-2 rounded-xl bg-[#0B0D10] border border-white/15 text-white focus:outline-none focus:border-emerald-400" />
           </div>
-          <div>
+          <div id="exDefaultRepsField">
             <label class="block text-xs text-slate-400 mb-1">每组次数</label>
             <input id="inputExReps" type="number" min="1" value="12" class="w-full px-3 py-2 rounded-xl bg-[#0B0D10] border border-white/15 text-white focus:outline-none focus:border-emerald-400" />
           </div>
         </div>
         <div id="exSetWeightsEditor" class="hidden rounded-xl bg-[#0B0D10] border border-white/10 p-3 space-y-2">
-          <p class="text-xs font-semibold text-slate-300">每组重量 (kg)</p>
+          <p class="text-xs font-semibold text-slate-300">逐组设置重量与次数</p>
           <div id="exSetWeightInputs" class="grid grid-cols-2 gap-2"></div>
         </div>
       </div>
@@ -610,6 +625,7 @@
     let currentView = 'home'; // 'home' | 'day' | 'analytics' | 'library'
     let analyticsMuscle = '胸';
     let analyticsExName = '';
+    let muscleVolumePeriod = 'week';
     let libraryMuscleFilter = '全部';
     let editingLibOriginalName = '';
 
@@ -642,6 +658,29 @@
         const mult = (st.bilateral || ex.bilateral) ? 2 : 1;
         return sum + (Number(st.weight) || 0) * (Number(st.reps) || 0) * mult;
       }, 0);
+    }
+
+    function parseSessionDate(session) {
+      const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(session.dateISO || session.date || ''));
+      if (isoDate) {
+        const date = new Date(Number(isoDate[1]), Number(isoDate[2]) - 1, Number(isoDate[3]));
+        if (date.getFullYear() === Number(isoDate[1]) && date.getMonth() === Number(isoDate[2]) - 1 && date.getDate() === Number(isoDate[3])) return date;
+      }
+
+      const labelDate = /^(\d{1,2})[·./-](\d{1,2})$/.exec(String(session.date || ''));
+      if (!labelDate) return null;
+      const month = Number(labelDate[1]);
+      const day = Number(labelDate[2]);
+      const timestampMatch = /(\d{13})$/.exec(String(session.id || ''));
+      const referenceDate = timestampMatch ? new Date(Number(timestampMatch[1])) : new Date();
+      const referenceYear = referenceDate.getFullYear();
+      const candidates = [referenceYear - 1, referenceYear, referenceYear + 1]
+        .map(year => new Date(year, month - 1, day))
+        .filter(date => date.getMonth() === month - 1 && date.getDate() === day);
+      if (!candidates.length) return null;
+      return candidates.reduce((nearest, date) =>
+        Math.abs(date.getTime() - referenceDate.getTime()) < Math.abs(nearest.getTime() - referenceDate.getTime()) ? date : nearest
+      );
     }
 
     let toastTimer = null;
@@ -773,8 +812,122 @@
       `;
     }
 
+    function getMuscleVolumeTrendPoints(period) {
+      const today = new Date();
+      const count = period === 'week' ? 7 : period === 'month' ? 30 : 12;
+      const start = period === 'year'
+        ? new Date(today.getFullYear(), today.getMonth() - count + 1, 1)
+        : new Date(today.getFullYear(), today.getMonth(), today.getDate() - count + 1);
+      const points = Array.from({ length: count }, (_, index) => {
+        const date = period === 'year'
+          ? new Date(start.getFullYear(), start.getMonth() + index, 1)
+          : new Date(start.getFullYear(), start.getMonth(), start.getDate() + index);
+        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}${period === 'year' ? '' : `-${String(date.getDate()).padStart(2, '0')}`}`;
+        return {
+          key,
+          label: period === 'year' ? `${date.getMonth() + 1}月` : `${date.getMonth() + 1}/${date.getDate()}`,
+          volumes: Object.fromEntries(MUSCLE_GROUPS.map(muscle => [muscle, 0]))
+        };
+      });
+      const pointByKey = new Map(points.map(point => [point.key, point]));
+
+      sessions.forEach(session => {
+        const date = parseSessionDate(session);
+        if (!date) return;
+        const key = period === 'year'
+          ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+          : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        const point = pointByKey.get(key);
+        if (!point) return;
+        session.exercises.forEach(exercise => {
+          if (MUSCLE_GROUPS.includes(exercise.muscle)) {
+            point.volumes[exercise.muscle] += calcExerciseVolume(exercise);
+          }
+        });
+      });
+
+      return points;
+    }
+
+    function buildMuscleVolumeTrendSVG(points, colors) {
+      const values = points.flatMap(point => MUSCLE_GROUPS.map(muscle => point.volumes[muscle]));
+      const peak = Math.max(...values, 0);
+      if (peak <= 0) {
+        return '<div class="h-full flex items-center justify-center text-xs text-slate-500">所选时段暂无有效容量记录</div>';
+      }
+
+      const width = 360, height = 150, padLeft = 42, padRight = 8, padTop = 16, padBottom = 24;
+      const roughStep = peak / 4;
+      const magnitude = 10 ** Math.floor(Math.log10(roughStep || 1));
+      const fraction = roughStep / magnitude;
+      const niceFraction = [1, 2, 2.5, 5, 10].find(value => value >= fraction) || 10;
+      const tickStep = niceFraction * magnitude;
+      const axisMax = Math.ceil(peak / tickStep) * tickStep;
+      const getX = index => points.length === 1
+        ? (padLeft + width - padRight) / 2
+        : padLeft + (index / (points.length - 1)) * (width - padLeft - padRight);
+      const getY = value => height - padBottom - (value / axisMax) * (height - padTop - padBottom);
+      const yAxis = Array.from({ length: Math.round(axisMax / tickStep) + 1 }, (_, index) => {
+        const value = index * tickStep;
+        const y = getY(value);
+        return `<line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${width - padRight}" y2="${y.toFixed(1)}" stroke="#475569" stroke-opacity="0.35" stroke-dasharray="2 3" />
+          <text x="${padLeft - 5}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="8">${Math.round(value).toLocaleString()}</text>`;
+      }).join('');
+      const labelStep = points.length > 12 ? Math.ceil(points.length / 6) : 1;
+      const xLabels = points.map((point, index) => {
+        if (index % labelStep !== 0 && index !== points.length - 1) return '';
+        return `<text x="${getX(index).toFixed(1)}" y="${height - 4}" text-anchor="middle" fill="#94a3b8" font-size="8">${point.label}</text>`;
+      }).join('');
+      const lines = MUSCLE_GROUPS.map(muscle => {
+        const line = points.map((point, index) =>
+          `${index === 0 ? 'M' : 'L'} ${getX(index).toFixed(1)} ${getY(point.volumes[muscle]).toFixed(1)}`
+        ).join(' ');
+        const dots = points.length <= 12
+          ? points.map((point, index) => `<circle cx="${getX(index).toFixed(1)}" cy="${getY(point.volumes[muscle]).toFixed(1)}" r="2.5" fill="${colors[muscle]}" />`).join('')
+          : '';
+        return `<path d="${line}" fill="none" stroke="${colors[muscle]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />${dots}`;
+      }).join('');
+
+      return `<svg viewBox="0 0 ${width} ${height}" class="h-full w-full overflow-visible" role="img" aria-label="各部位训练容量趋势，单位千克">
+        ${yAxis}${xLabels}${lines}
+      </svg>`;
+    }
+
+    function renderMuscleVolumeTrend() {
+      const periods = {
+        week: '近 7 天 · 每日累计',
+        month: '近 30 天 · 每日累计',
+        year: '近 12 个月 · 每月累计'
+      };
+      const colors = {
+        胸: '#34d399',
+        背: '#38bdf8',
+        肩: '#fbbf24',
+        腿: '#fb7185',
+        手臂: '#a78bfa',
+        腹: '#2dd4bf'
+      };
+      document.getElementById('muscleVolumeTrendHint').textContent = `${periods[muscleVolumePeriod]} · 容量 (kg)`;
+      document.querySelectorAll('[data-muscle-volume-period]').forEach(button => {
+        const active = button.dataset.muscleVolumePeriod === muscleVolumePeriod;
+        button.className = `rounded-lg px-2.5 py-1 text-xs font-semibold ${active ? 'bg-emerald-400 text-slate-950' : 'text-slate-400 hover:text-white'}`;
+        button.onclick = () => {
+          muscleVolumePeriod = button.dataset.muscleVolumePeriod;
+          renderMuscleVolumeTrend();
+        };
+      });
+      const points = getMuscleVolumeTrendPoints(muscleVolumePeriod);
+      document.getElementById('muscleVolumeTrendChart').innerHTML = buildMuscleVolumeTrendSVG(points, colors);
+      document.getElementById('muscleVolumeTrendLegend').innerHTML = MUSCLE_GROUPS.map(muscle => `
+        <span class="inline-flex items-center gap-1 text-[10px] text-slate-400">
+          <span class="h-2 w-2 rounded-full" style="background:${colors[muscle]}"></span>${muscle}
+        </span>
+      `).join('');
+    }
+
     // 渲染动作数据分析页
     function renderAnalytics() {
+      renderMuscleVolumeTrend();
       const chipWrap = document.getElementById('analyticsMuscleChips');
       chipWrap.innerHTML = MUSCLE_GROUPS.map(m => `
         <button type="button" data-am="${m}" class="px-3 py-1 rounded-xl text-xs font-semibold border transition ${
@@ -1011,11 +1164,14 @@
         container.innerHTML = `<span class="text-xs text-slate-500">该部位暂无历史动作，可在下方直接输入添加</span>`;
         return;
       }
-      container.innerHTML = presets.map((p, idx) => `
-        <button type="button" data-preset-idx="${idx}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.06] hover:bg-emerald-400/20 hover:text-emerald-300 hover:border-emerald-400/40 text-slate-200 border border-white/10 transition">
+      container.innerHTML = presets.map((p, idx) => {
+        const isLongName = Array.from(p.name).length > 8;
+        return `
+        <button type="button" data-preset-idx="${idx}" class="w-full min-w-0 ${isLongName ? 'col-span-2 text-left whitespace-normal break-words' : 'text-center'} px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.06] hover:bg-emerald-400/20 hover:text-emerald-300 hover:border-emerald-400/40 text-slate-200 border border-white/10 transition">
           ${p.name}
         </button>
-      `).join('');
+      `;
+      }).join('');
       container.querySelectorAll('[data-preset-idx]').forEach(btn => {
         btn.addEventListener('click', () => {
           const p = presets[Number(btn.dataset.presetIdx)];
@@ -1025,7 +1181,7 @@
           document.getElementById('inputExSets').value = p.sets;
           document.getElementById('inputExReps').value = p.reps;
           if (editingExId && !cloudPlanExerciseMode) {
-            renderSetWeightInputs(Array.from({ length: p.sets }, () => p.weight));
+            renderSetInputs(Array.from({ length: p.sets }, () => ({ weight: p.weight, reps: p.reps })));
           }
           showToast(`已选中：${p.name}`);
         });
@@ -1824,21 +1980,38 @@
 
     // 动作弹窗逻辑
     const exModal = document.getElementById('exModal');
-    function renderSetWeightInputs(initialWeights) {
+    function renderSetInputs(initialSets) {
       const container = document.getElementById('exSetWeightInputs');
       const setCountInput = document.getElementById('inputExSets');
-      const existingWeights = Array.from(container.querySelectorAll('[data-set-weight]'), input => Number(input.value) || 0);
-      const weights = Array.isArray(initialWeights) ? initialWeights : existingWeights;
+      const defaultReps = Math.max(1, Number(document.getElementById('inputExReps').value) || 1);
+      const existingSets = Array.from(container.querySelectorAll('[data-set-weight]'), weightInput => {
+        const repsInput = container.querySelector(`[data-set-reps="${weightInput.dataset.setWeight}"]`);
+        return {
+          weight: Number(weightInput.value) || 0,
+          reps: Math.max(1, Number(repsInput?.value) || defaultReps)
+        };
+      });
+      const sets = Array.isArray(initialSets) ? initialSets : existingSets;
       const setCount = Math.max(1, Number(setCountInput.value) || 1);
       setCountInput.value = setCount;
       const fallbackWeight = Number(document.getElementById('inputExWeight').value) || 0;
       container.innerHTML = Array.from({ length: setCount }, (_, index) => {
-        const weight = weights[index] ?? weights.at(-1) ?? fallbackWeight;
-        const safeWeight = Number.isFinite(Number(weight)) ? Number(weight) : fallbackWeight;
-        return `<label class="block space-y-1">
-          <span class="text-[11px] text-slate-400">第 ${index + 1} 组</span>
-          <input type="number" min="0" step="0.5" data-set-weight="${index}" value="${safeWeight}" class="w-full rounded-lg bg-[#12161C] border border-white/15 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
-        </label>`;
+        const set = sets[index] ?? sets.at(-1) ?? { weight: fallbackWeight, reps: defaultReps };
+        const weight = Number.isFinite(Number(set.weight)) ? Number(set.weight) : fallbackWeight;
+        const reps = Math.max(1, Number(set.reps) || defaultReps);
+        return `<div class="rounded-lg border border-white/10 p-2 space-y-2">
+          <p class="text-[11px] font-semibold text-slate-400">第 ${index + 1} 组</p>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="block space-y-1">
+              <span class="text-[10px] text-slate-500">重量 (kg)</span>
+              <input type="number" min="0" step="0.5" data-set-weight="${index}" value="${weight}" class="w-full min-w-0 rounded-lg bg-[#12161C] border border-white/15 px-2 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+            </label>
+            <label class="block space-y-1">
+              <span class="text-[10px] text-slate-500">次数</span>
+              <input type="number" min="1" data-set-reps="${index}" value="${reps}" class="w-full min-w-0 rounded-lg bg-[#12161C] border border-white/15 px-2 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+            </label>
+          </div>
+        </div>`;
       }).join('');
     }
 
@@ -1860,8 +2033,9 @@
         document.getElementById('inputExSets').value = ex.sets.length;
         document.getElementById('inputExReps').value = ex.sets[0]?.reps ?? 12;
         document.getElementById('exDefaultWeightField').classList.add('hidden');
+        document.getElementById('exDefaultRepsField').classList.add('hidden');
         document.getElementById('exSetWeightsEditor').classList.remove('hidden');
-        renderSetWeightInputs(ex.sets.map(set => set.weight));
+        renderSetInputs(ex.sets);
         delBtn.classList.remove('hidden');
       } else {
         document.getElementById('modalTitle').textContent = '添加动作';
@@ -1873,8 +2047,9 @@
         document.getElementById('inputExSets').value = 4;
         document.getElementById('inputExReps').value = 12;
         document.getElementById('exDefaultWeightField').classList.remove('hidden');
+        document.getElementById('exDefaultRepsField').classList.remove('hidden');
         document.getElementById('exSetWeightsEditor').classList.add('hidden');
-        renderSetWeightInputs([]);
+        renderSetInputs([]);
         delBtn.classList.add('hidden');
       }
       renderExMuscleChips();
@@ -1897,8 +2072,9 @@
       document.getElementById('inputExSets').value = 4;
       document.getElementById('inputExReps').value = 12;
       document.getElementById('exDefaultWeightField').classList.remove('hidden');
+      document.getElementById('exDefaultRepsField').classList.remove('hidden');
       document.getElementById('exSetWeightsEditor').classList.add('hidden');
-      renderSetWeightInputs([]);
+      renderSetInputs([]);
       document.getElementById('btnDeleteEx').classList.add('hidden');
       renderExMuscleChips();
       renderExPresetList();
@@ -1918,7 +2094,7 @@
     document.getElementById('btnCloseModal').addEventListener('click', closeExModal);
     document.getElementById('btnCancelModal').addEventListener('click', closeExModal);
     document.getElementById('inputExSets').addEventListener('input', () => {
-      if (editingExId && !cloudPlanExerciseMode) renderSetWeightInputs();
+      if (editingExId && !cloudPlanExerciseMode) renderSetInputs();
     });
     // 点击遮罩层空白处关闭并返回主界面
     exModal.addEventListener('click', (e) => {
@@ -1966,12 +2142,18 @@
         const ex = session.exercises.find(e => e.id === editingExId);
         if (ex) {
           const previousSets = ex.sets;
-          const setWeights = Array.from(document.querySelectorAll('#exSetWeightInputs [data-set-weight]'), input => Number(input.value) || 0);
+          const setValues = Array.from(document.querySelectorAll('#exSetWeightInputs [data-set-weight]'), weightInput => {
+            const repsInput = document.querySelector(`#exSetWeightInputs [data-set-reps="${weightInput.dataset.setWeight}"]`);
+            return {
+              weight: Number(weightInput.value) || 0,
+              reps: Math.max(1, Number(repsInput?.value) || reps)
+            };
+          });
           ex.name = name;
           ex.muscle = muscle;
           ex.sets = Array.from({ length: setCount }, (_, index) => ({
-            weight: setWeights[index] ?? setWeights.at(-1) ?? weight,
-            reps,
+            weight: setValues[index]?.weight ?? setValues.at(-1)?.weight ?? weight,
+            reps: setValues[index]?.reps ?? setValues.at(-1)?.reps ?? reps,
             bilateral: previousSets[index]?.bilateral ?? ex.bilateral,
             done: previousSets[index]?.done ?? true
           }));
@@ -2070,7 +2252,7 @@
         }
       }
 
-      const newDay = { id: 'd_' + Date.now(), date: dateLabel, focus, exercises: copiedExercises };
+      const newDay = { id: 'd_' + Date.now(), date: dateLabel, dateISO: rawDate, focus, exercises: copiedExercises };
       sessions.unshift(newDay);
       activeDayId = newDay.id;
       currentView = 'day';
