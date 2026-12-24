@@ -241,20 +241,20 @@
       </div>
       <div class="space-y-3 text-sm">
         <div>
-          <label class="block text-xs text-slate-400 mb-1.5">选择部位（切换后下方自动显示历史动作）</label>
+          <label class="block text-xs text-slate-400 mb-1.5">选择部位（切换后下方显示该部位动作库）</label>
           <div id="exMuscleChips" class="flex flex-wrap gap-1.5"></div>
           <input id="inputExMuscle" type="hidden" value="胸" />
         </div>
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <label class="text-xs text-slate-400">从历史动作中选取</label>
+            <label class="text-xs text-slate-400">从动作库中选取</label>
             <span id="presetCount" class="text-[11px] text-emerald-400/90"></span>
           </div>
-          <div id="exPresetList" class="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto p-2 rounded-xl bg-[#0B0D10] border border-white/10"></div>
+          <div id="exPresetList" class="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto p-2 rounded-xl bg-[#0B0D10] border border-white/10"></div>
         </div>
         <div>
           <label id="exNameLabel" class="block text-xs text-slate-400 mb-1">动作名称（可直接点选上方，或输入新动作加入库）</label>
-          <input id="inputExName" type="text" placeholder="点击上方历史动作，或输入新动作名称" class="w-full px-3 py-2 rounded-xl bg-[#0B0D10] border border-white/15 text-white focus:outline-none focus:border-emerald-400" />
+          <input id="inputExName" type="text" placeholder="点选动作库中的动作，或输入新动作名称" class="w-full px-3 py-2 rounded-xl bg-[#0B0D10] border border-white/15 text-white focus:outline-none focus:border-emerald-400" />
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div id="exDefaultWeightField" class="col-span-2">
@@ -357,6 +357,10 @@
     let cloudCoachAssignments = [];
     let cloudCoachMembers = [];
     let cloudMemberAssignments = [];
+    let cloudMemberCoachId = null;
+    const cloudWorkoutSyncQueues = new Map();
+    const cloudWorkoutSyncFingerprints = new Map();
+    const cloudWorkoutSyncPendingFingerprints = new Map();
     let planDraftItems = [];
     let planDraftDays = [getLocalDateInputValue()];
     let selectedPlanDraftDay = planDraftDays[0];
@@ -368,6 +372,7 @@
       ['剪刀机—单边', '剪刀机—单侧'],
       ['站立磕头', '站姿磕头'],
       ['卧推哑铃', '哑铃卧推'],
+      ['器械上斜推胸', '器械上斜推胸 (hammer)'],
       ['器械坐姿下斜推胸', '器械下斜推胸'],
       ['器械坐姿下斜推胸 (nautilus)', '器械下斜推胸'],
       ['器械下斜推胸 (nautilus)', '器械下斜推胸'],
@@ -459,7 +464,16 @@
         normalizeSessionExerciseNames(sessions);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
       } catch (e) {}
+      if (memberWorkoutSyncTimer === null) {
+        memberWorkoutSyncTimer = setTimeout(() => {
+          memberWorkoutSyncTimer = null;
+          if (cloudUser && cloudProfile?.role === 'member' && cloudMemberCoachId) {
+            sessions.forEach(queueMemberWorkoutSync);
+          }
+        }, 0);
+      }
     }
+    let memberWorkoutSyncTimer = null;
     if (migratedExerciseNameCount) saveState();
 
     function calcExerciseVolume(ex) {
@@ -773,7 +787,7 @@
       }
       select.innerHTML = exOptions.map(o => {
         const brandTag = o.brand ? ` [${o.brand}]` : '';
-        return `<option value="${o.name}" ${o.name === analyticsExName ? 'selected' : ''}>${o.baseName || o.name}${brandTag}</option>`;
+        return `<option value="${escapeCloudHtml(o.name)}" ${o.name === analyticsExName ? 'selected' : ''}>${escapeCloudHtml(o.baseName || o.name)}${escapeCloudHtml(brandTag)}</option>`;
       }).join('');
       select.onchange = () => {
         analyticsExName = select.value;
@@ -946,14 +960,14 @@
         <div class="card-glass rounded-2xl p-3.5 flex items-center justify-between gap-3">
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-sm font-bold text-white truncate">${it.baseName}</span>
-              ${it.brand ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-sky-400/15 text-sky-300 border border-sky-400/30 font-semibold">${it.brand}</span>` : ''}
+              <span class="text-sm font-bold text-white truncate">${escapeCloudHtml(it.baseName)}</span>
+              ${it.brand ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-sky-400/15 text-sky-300 border border-sky-400/30 font-semibold">${escapeCloudHtml(it.brand)}</span>` : ''}
             </div>
             <div class="text-[11px] text-slate-400 mt-1">
-              <span class="text-emerald-300/90 font-semibold">${it.muscle}</span> · 已记录 ${it.count} 次
+              <span class="text-emerald-300/90 font-semibold">${escapeCloudHtml(it.muscle)}</span> · 已记录 ${it.count} 次
             </div>
           </div>
-          <button type="button" data-lib-edit="${it.rawName.replace(/"/g, '&quot;')}" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] text-slate-200 text-xs font-semibold shrink-0 transition">
+          <button type="button" data-lib-edit="${escapeCloudHtml(it.rawName)}" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] text-slate-200 text-xs font-semibold shrink-0 transition">
             编辑
           </button>
         </div>
@@ -973,17 +987,14 @@
       document.getElementById('presetCount').textContent = `共 ${presets.length} 个动作`;
       const container = document.getElementById('exPresetList');
       if (presets.length === 0) {
-        container.innerHTML = `<span class="text-xs text-slate-500">该部位暂无历史动作，可在下方直接输入添加</span>`;
+        container.innerHTML = `<span class="col-span-full text-xs text-slate-500">该部位暂无动作库记录，可在下方直接输入添加</span>`;
         return;
       }
-      container.innerHTML = presets.map((p, idx) => {
-        const isLongName = Array.from(p.name).length > 8;
-        return `
-        <button type="button" data-preset-idx="${idx}" class="w-full min-w-0 ${isLongName ? 'col-span-2 text-left whitespace-normal break-words' : 'text-center'} px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.06] hover:bg-emerald-400/20 hover:text-emerald-300 hover:border-emerald-400/40 text-slate-200 border border-white/10 transition">
-          ${p.name}
+      container.innerHTML = presets.map((p, idx) => `
+        <button type="button" data-preset-idx="${idx}" class="w-full min-w-0 min-h-10 break-words whitespace-normal px-2.5 py-2 rounded-lg text-center text-xs leading-4 font-medium bg-white/[0.06] hover:bg-emerald-400/20 hover:text-emerald-300 hover:border-emerald-400/40 text-slate-200 border border-white/10 transition">
+          ${escapeCloudHtml(p.name)}
         </button>
-      `;
-      }).join('');
+      `).join('');
       container.querySelectorAll('[data-preset-idx]').forEach(btn => {
         btn.addEventListener('click', () => {
           const p = presets[Number(btn.dataset.presetIdx)];
@@ -1074,10 +1085,10 @@
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2">
                   <span class="text-xs font-bold text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded-md tabular-nums shrink-0">#${idx + 1}</span>
-                  <h3 class="text-sm sm:text-base font-extrabold text-white truncate">${ex.name}</h3>
+                  <h3 class="text-sm sm:text-base font-extrabold text-white truncate">${escapeCloudHtml(ex.name)}</h3>
                 </div>
                 <div class="text-xs text-slate-400 mt-1 tabular-nums">
-                  ${ex.muscle} · ${ex.sets.length} 组 (已完成 ${doneCount}) · 容量 ${Math.round(exVol).toLocaleString()} kg
+                  ${escapeCloudHtml(ex.muscle)} · ${ex.sets.length} 组 (已完成 ${doneCount}) · 容量 ${Math.round(exVol).toLocaleString()} kg
                 </div>
               </div>
               <button data-edit-ex="${ex.id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 shrink-0 transition">
@@ -1288,7 +1299,10 @@
                 <input data-member-alias="${escapeCloudHtml(member.id)}" value="${escapeCloudHtml(member.memberAlias || '')}" maxlength="80" placeholder="备注名（仅你可见）" class="min-w-0 flex-1 rounded-lg bg-[#12161C] border border-white/15 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
                 <button type="button" data-save-member-alias="${escapeCloudHtml(member.id)}" class="shrink-0 rounded-lg border border-white/10 px-2.5 py-2 text-[11px] font-semibold text-slate-300">保存备注</button>
                 <button type="button" data-unmatch-member="${escapeCloudHtml(member.id)}" class="shrink-0 rounded-lg border border-rose-400/30 bg-rose-400/10 px-2.5 py-2 text-[11px] font-semibold text-rose-300">取消匹配</button>
-              </div>` : ''}
+              </div>${member.workouts.length ? `<details class="rounded-lg border border-white/5 bg-white/[0.02] px-2.5 py-2">
+                <summary class="cursor-pointer text-[11px] font-semibold text-slate-300">训练记录 · ${member.workouts.length} 条</summary>
+                <div class="mt-2 max-h-72 space-y-2 overflow-y-auto">${renderCoachWorkoutLogsHtml(member.workouts)}</div>
+              </details>` : '<p class="text-[10px] text-slate-500">暂无已同步的训练记录。</p>'}` : ''}
             </div>`;
         }).join('')
         : '<p class="text-xs text-slate-500">目前还没有注册的普通用户。</p>';
@@ -1316,7 +1330,7 @@
               <button type="button" data-assign-plan="${escapeCloudHtml(plan.id)}" class="rounded-xl bg-sky-400 px-3 py-2 text-xs font-bold text-slate-950" ${assignableMembers.length ? '' : 'disabled'}>分配</button>
             </div>
             ${assignments.length ? `<div class="space-y-1 border-t border-white/10 pt-2">${assignments.map(assignment => `
-              <p class="text-[11px] text-slate-400">${escapeCloudHtml(assignment.memberAlias ? `${assignment.memberAlias} · ` : '')}${escapeCloudHtml(assignment.email || '未知邮箱')} · 已完成 ${assignment.completed_count}/${items.length} 项</p>`).join('')}</div>` : ''}
+                <p class="text-[11px] text-slate-400">${escapeCloudHtml(assignment.memberAlias ? `${assignment.memberAlias} · ` : '')}${escapeCloudHtml(assignment.email || '未知邮箱')} · 已分配</p>`).join('')}</div>` : ''}
           </article>`;
         }).join('')
         : '<p class="text-xs text-slate-500">还没有创建计划。</p>';
@@ -1334,7 +1348,7 @@
             </div>
             <input id="coachMemberFilter" type="search" placeholder="搜索用户邮箱" class="w-full rounded-lg bg-[#0B0D10] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
             <div class="max-h-64 space-y-2 overflow-y-auto">${membersHtml}</div>
-            <p class="text-[10px] leading-relaxed text-slate-500">用户一次只能匹配一位教练。取消匹配后，对方将无法继续查看你的计划；已有训练记录会保留。</p>
+            <p class="text-[10px] leading-relaxed text-slate-500">用户一次只能匹配一位教练。取消匹配后会停止后续同步；已同步记录仍保留在云端，但原教练将无法继续查看。</p>
           </section>
           <label class="block space-y-1"><span class="text-xs text-slate-400">计划名称</span><input id="planDraftTitle" value="${escapeCloudHtml(planDraftTitle)}" maxlength="120" class="w-full rounded-xl bg-[#0B0D10] border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400"></label>
           <label class="block space-y-1"><span class="text-xs text-slate-400">计划说明</span><textarea id="planDraftDescription" rows="2" maxlength="1000" class="w-full rounded-xl bg-[#0B0D10] border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400">${escapeCloudHtml(planDraftDescription)}</textarea></label>
@@ -1353,69 +1367,28 @@
           ${draftItems}
           <button id="btnCreateCloudPlan" type="button" class="w-full rounded-xl bg-sky-400 px-4 py-2.5 text-xs font-bold text-slate-950">保存训练计划</button>
         </section>
-        <section class="space-y-3"><h3 class="text-sm font-extrabold text-white">已创建的计划</h3>${plansHtml}</section>`;
-    }
-
-    function getPlanItemPerformedSets(item, completion) {
-      const savedSets = Array.isArray(completion?.performed_sets) ? completion.performed_sets : [];
-      const setCount = Math.max(1, Number(item.sets) || 1);
-      return Array.from({ length: setCount }, (_, index) => {
-        const savedSet = savedSets[index];
-        return {
-          weight: Number(savedSet?.weight ?? item.target_weight ?? 0) || 0,
-          reps: Math.max(1, Number(savedSet?.reps ?? item.reps) || 1),
-          done: savedSet ? savedSet.done === true : completion?.completed === true
-        };
-      });
+        <details class="card-glass rounded-2xl p-4">
+          <summary class="cursor-pointer text-sm font-extrabold text-white">已创建的计划 <span class="ml-1 text-[11px] font-medium text-slate-400">${cloudCoachPlans.length} 个</span></summary>
+          <div class="mt-3 space-y-3">${plansHtml}</div>
+        </details>`;
     }
 
     function renderMemberPlansView(feedback) {
       const assignmentsHtml = cloudMemberAssignments.length
         ? cloudMemberAssignments.map(entry => {
-          const completionByItem = new Map(entry.completions.map(completion => [completion.item_id, completion]));
-          const itemSets = entry.items.map(item => ({
-            item,
-            sets: getPlanItemPerformedSets(item, completionByItem.get(item.id))
-          }));
-          const totalSetCount = itemSets.reduce((sum, item) => sum + item.sets.length, 0);
-          const completedSetCount = itemSets.reduce((sum, item) => sum + item.sets.filter(set => set.done).length, 0);
-          const planStatus = totalSetCount > 0 && completedSetCount === totalSetCount ? '已完成' : '进行中';
+          const itemsHtml = entry.items.map(item => `
+            <div class="rounded-lg bg-[#0B0D10]/70 px-3 py-2 text-xs text-slate-300">
+              <p>${escapeCloudHtml(formatPlanDayLabel(item.day_label))} · ${escapeCloudHtml(item.exercise_name)}</p>
+              <p class="mt-1 text-[11px] text-slate-500">${escapeCloudHtml(item.muscle)} · ${item.sets} 组 × ${item.reps} 次${item.target_weight === null ? '' : ` · ${item.target_weight} kg`}</p>
+            </div>`).join('');
           return `<article class="card-glass rounded-2xl p-4 space-y-3">
-            <div><h3 class="text-sm font-extrabold text-white">${escapeCloudHtml(entry.plan?.title || '训练计划')}</h3>
+            <div>
+              <h3 class="text-sm font-extrabold text-white">${escapeCloudHtml(entry.plan?.title || '训练计划')}</h3>
               ${entry.plan?.description ? `<p class="mt-1 whitespace-pre-wrap text-xs text-slate-400">${escapeCloudHtml(entry.plan.description)}</p>` : ''}
-              <p class="mt-1 text-[11px] text-slate-500">教练：${escapeCloudHtml(entry.coachEmail || '未知')} · ${planStatus}（${completedSetCount}/${totalSetCount} 组）</p>
+              <p class="mt-1 text-[11px] text-slate-500">教练：${escapeCloudHtml(entry.coachEmail || '未知')} · ${entry.items.length} 个动作</p>
             </div>
-            <div class="space-y-3">${itemSets.map(({ item, sets }) => `
-              <article data-plan-item-card data-assignment-id="${escapeCloudHtml(entry.assignment.id)}" data-item-id="${escapeCloudHtml(item.id)}" class="rounded-xl border border-white/10 bg-[#0B0D10]/70 p-3 space-y-3">
-                <div>
-                  <p class="text-xs font-semibold text-slate-200">${escapeCloudHtml(formatPlanDayLabel(item.day_label))} · ${escapeCloudHtml(item.exercise_name)}</p>
-                  <p class="mt-1 text-[11px] text-slate-400">${escapeCloudHtml(item.muscle)} · 计划 ${item.sets} 组 × ${item.reps} 次${item.target_weight === null ? '' : ` · 目标 ${item.target_weight} kg`}${item.notes ? ` · ${escapeCloudHtml(item.notes)}` : ''}</p>
-                </div>
-                <div class="space-y-2">${sets.map((set, index) => `
-                  <div class="rounded-lg border border-white/5 bg-white/[0.025] p-2.5 space-y-2">
-                    <div class="flex items-center justify-between gap-3">
-                      <span class="text-[11px] font-semibold text-slate-400">第 ${index + 1} 组</span>
-                      <label class="inline-flex items-center gap-1.5 text-[11px] ${set.done ? 'text-emerald-300' : 'text-slate-400'}">
-                        <input type="checkbox" data-plan-set-done="${index}" ${set.done ? 'checked' : ''} class="h-4 w-4 accent-emerald-400">
-                        完成
-                      </label>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                      <label class="block space-y-1">
-                        <span class="text-[10px] text-slate-500">重量 (kg)</span>
-                        <input type="number" min="0" step="0.5" data-plan-set-weight="${index}" value="${set.weight}" class="w-full min-w-0 rounded-lg bg-[#12161C] border border-white/15 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
-                      </label>
-                      <label class="block space-y-1">
-                        <span class="text-[10px] text-slate-500">次数</span>
-                        <input type="number" min="1" data-plan-set-reps="${index}" value="${set.reps}" class="w-full min-w-0 rounded-lg bg-[#12161C] border border-white/15 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
-                      </label>
-                    </div>
-                  </div>`).join('')}</div>
-                <div class="flex items-center justify-between gap-3">
-                  <p data-plan-item-save-message class="min-w-0 text-[10px] text-rose-300"></p>
-                  <button type="button" data-save-plan-item class="shrink-0 rounded-lg bg-emerald-400 px-3 py-2 text-[11px] font-bold text-slate-950">保存训练记录</button>
-                </div>
-              </article>`).join('')}</div>
+            <div class="space-y-2">${itemsHtml || '<p class="text-xs text-slate-500">该计划暂无动作。</p>'}</div>
+            <button type="button" data-start-assigned-plan="${escapeCloudHtml(entry.assignment.id)}" class="w-full rounded-xl bg-emerald-400 px-4 py-2.5 text-xs font-bold text-slate-950" ${entry.items.length ? '' : 'disabled'}>打开为新训练日</button>
           </article>`;
         }).join('')
         : '<p class="text-xs text-slate-500">目前还没有分配给你的训练计划。</p>';
@@ -1425,7 +1398,7 @@
             <div><h3 class="text-sm font-bold text-white">我的训练计划</h3><p class="mt-1 text-[11px] text-slate-400">${escapeCloudHtml(cloudUser.email || '')}</p></div>
             <button id="btnCloudSignOut" type="button" class="rounded-xl bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-slate-300">退出</button>
           </div>
-          <p class="text-[11px] leading-relaxed text-slate-400">每组可分别调整重量、次数并标记完成；保存后教练可查看进度。个人训练日志仍保存在当前浏览器。</p>
+          <p class="text-[11px] leading-relaxed text-slate-400">点击计划中的“打开为新训练日”，动作和目标组数、重量、次数会复制到训练记录；训练记录保存在当前浏览器。匹配教练后，本机全部训练历史（包括匹配前的记录）会同步给该教练查看，新建或修改的记录也会自动同步。取消匹配后停止后续同步，原教练将无法继续查看已同步记录。</p>
         </section>
         <section class="space-y-3">${assignmentsHtml}</section>`;
     }
@@ -1485,16 +1458,97 @@
       root.querySelectorAll('[data-delete-cloud-plan]').forEach(button => {
         button.addEventListener('click', () => deleteCloudPlan(button.dataset.deleteCloudPlan, button));
       });
-      root.querySelectorAll('[data-save-plan-item]').forEach(button => {
-        button.addEventListener('click', () => saveCloudPlanItemPerformance(button.closest('[data-plan-item-card]'), button));
+      root.querySelectorAll('[data-start-assigned-plan]').forEach(button => {
+        button.addEventListener('click', () => startAssignedPlanAsWorkout(button.dataset.startAssignedPlan));
       });
-      root.querySelectorAll('[data-plan-set-done]').forEach(input => {
-        input.addEventListener('change', () => {
-          const card = input.closest('[data-plan-item-card]');
-          const saveButton = card?.querySelector('[data-save-plan-item]');
-          if (card && saveButton) saveCloudPlanItemPerformance(card, saveButton);
-        });
+    }
+
+    function renderCoachWorkoutLogsHtml(logs) {
+      return logs.map(log => {
+        const exercises = Array.isArray(log.exercises) ? log.exercises : [];
+        const totalSets = exercises.reduce((sum, exercise) => sum + (Array.isArray(exercise.sets) ? exercise.sets.length : 0), 0);
+        const completedSets = exercises.reduce((sum, exercise) => sum + (Array.isArray(exercise.sets) ? exercise.sets.filter(set => set.done).length : 0), 0);
+        return `<article class="rounded-lg border border-white/5 bg-[#0B0D10] p-2.5 space-y-2">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-[11px] font-semibold text-slate-200">${escapeCloudHtml(log.workout_date)} · ${escapeCloudHtml(log.focus || '综合')}</p>
+              ${log.plan_title ? `<p class="mt-0.5 truncate text-[10px] text-slate-500">来自计划：${escapeCloudHtml(log.plan_title)}</p>` : ''}
+            </div>
+            <span class="shrink-0 text-[10px] ${log.completed ? 'text-emerald-300' : 'text-sky-300'}">${log.completed ? '已完成' : '进行中'} · ${completedSets}/${totalSets} 组</span>
+          </div>
+          <div class="space-y-1.5">${exercises.map(exercise => `
+            <div class="rounded-md bg-white/[0.03] px-2 py-1.5">
+              <p class="text-[11px] font-medium text-slate-300">${escapeCloudHtml(exercise.name)}${exercise.brand ? ` · ${escapeCloudHtml(exercise.brand)}` : ''}</p>
+              <p class="mt-1 text-[10px] leading-relaxed text-slate-500">${(Array.isArray(exercise.sets) ? exercise.sets : []).map((set, index) => {
+                const weight = Number(set.weight) || 0;
+                const reps = Math.max(1, Number(set.reps) || 1);
+                return `第${index + 1}组 ${weight > 0 ? `${weight}kg` : '自重'} × ${reps} 次${set.done ? ' ✓' : ''}`;
+              }).map(escapeCloudHtml).join(' · ')}</p>
+            </div>`).join('')}</div>
+        </article>`;
+      }).join('');
+    }
+
+    function queueMemberWorkoutSync(session) {
+      if (!session?.id || !cloudUser || cloudProfile?.role !== 'member' || !cloudMemberCoachId) return;
+      const memberId = cloudUser.id;
+      const coachId = cloudMemberCoachId;
+      const snapshot = JSON.parse(JSON.stringify(session));
+      const syncKey = `${coachId}:${memberId}:${snapshot.id}`;
+      const fingerprint = JSON.stringify(snapshot);
+      if (cloudWorkoutSyncFingerprints.get(syncKey) === fingerprint
+        || cloudWorkoutSyncPendingFingerprints.get(syncKey) === fingerprint) return;
+      cloudWorkoutSyncPendingFingerprints.set(syncKey, fingerprint);
+
+      const previousSync = cloudWorkoutSyncQueues.get(syncKey) || Promise.resolve();
+      const sync = previousSync.catch(() => {}).then(async () => {
+        if (cloudUser?.id !== memberId || cloudMemberCoachId !== coachId) return;
+        const exercises = (Array.isArray(snapshot.exercises) ? snapshot.exercises : []).map(exercise => ({
+          name: String(exercise?.name || ''),
+          brand: String(exercise?.brand || ''),
+          muscle: String(exercise?.muscle || ''),
+          bilateral: Boolean(exercise?.bilateral),
+          sets: (Array.isArray(exercise?.sets) ? exercise.sets : []).map(set => ({
+            weight: Number(set?.weight) || 0,
+            reps: Math.max(1, Number(set?.reps) || 1),
+            bilateral: Boolean(set?.bilateral),
+            done: Boolean(set?.done)
+          }))
+        }));
+        const setCount = exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0);
+        const doneCount = exercises.reduce((sum, exercise) => sum + exercise.sets.filter(set => set.done).length, 0);
+        const { error } = await cloudClient.from('member_workout_logs').upsert({
+          coach_id: coachId,
+          member_id: memberId,
+          session_id: String(snapshot.id),
+          workout_date: String(snapshot.dateISO || snapshot.date || '未知日期'),
+          focus: String(snapshot.focus || ''),
+          plan_title: String(snapshot.planTitle || ''),
+          completed: setCount > 0 && doneCount === setCount,
+          exercises,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'coach_id,member_id,session_id' });
+        if (error) throw new Error(error.message);
+        cloudWorkoutSyncFingerprints.set(syncKey, fingerprint);
+        if (cloudMessage.startsWith('训练记录同步失败：')) {
+          cloudMessage = '';
+          renderCloudPlans();
+        }
+      }).catch(error => {
+        if (cloudUser?.id === memberId && cloudMemberCoachId === coachId
+          && !cloudMessage.startsWith('训练记录同步失败：')) {
+          cloudMessage = `训练记录同步失败：${error.message}`;
+          renderCloudPlans();
+        }
+      }).finally(() => {
+        if (cloudWorkoutSyncPendingFingerprints.get(syncKey) === fingerprint) {
+          cloudWorkoutSyncPendingFingerprints.delete(syncKey);
+        }
+        if (cloudWorkoutSyncQueues.get(syncKey) === sync) {
+          cloudWorkoutSyncQueues.delete(syncKey);
+        }
       });
+      cloudWorkoutSyncQueues.set(syncKey, sync);
     }
 
     async function submitCloudAuth(event) {
@@ -1541,6 +1595,7 @@
       cloudCoachAssignments = [];
       cloudCoachMembers = [];
       cloudMemberAssignments = [];
+      cloudMemberCoachId = null;
       cloudMessage = '已退出登录。';
       renderCloudPlans();
     }
@@ -1550,6 +1605,7 @@
       if (!cloudUser) return;
       cloudLoading = true;
       cloudProfile = null;
+      cloudMemberCoachId = null;
       renderCloudPlans();
       try {
         const { data: profile, error } = await cloudClient
@@ -1562,65 +1618,66 @@
         if (loadVersion !== cloudLoadVersion) return;
         cloudProfile = profile;
         if (profile.role === 'coach') {
+          cloudMemberCoachId = null;
           const plans = await queryCloudData(cloudClient.from('workout_plans').select('*').order('created_at', { ascending: false }));
           const planIds = plans.map(plan => plan.id);
           const items = planIds.length
             ? await queryCloudData(cloudClient.from('workout_plan_items').select('*').in('plan_id', planIds).order('position'))
             : [];
           const assignments = await queryCloudData(cloudClient.from('plan_assignments').select('*').eq('assigned_by', cloudUser.id).order('assigned_at', { ascending: false }));
-          const assignmentIds = assignments.map(assignment => assignment.id);
-          const [profiles, matches, notes, completions] = await Promise.all([
+          const [profiles, matches, notes, workouts] = await Promise.all([
             queryCloudData(cloudClient.from('profiles').select('id,email,role').eq('role', 'member').order('email')),
             queryCloudData(cloudClient.from('coach_members').select('member_id,coach_id')),
             queryCloudData(cloudClient.from('coach_member_notes').select('member_id,member_alias').eq('coach_id', cloudUser.id)),
-            assignmentIds.length ? queryCloudData(cloudClient.from('plan_item_completions').select('assignment_id,item_id,completed').in('assignment_id', assignmentIds)) : []
+            queryCloudData(cloudClient.from('member_workout_logs').select('*').eq('coach_id', cloudUser.id).order('updated_at', { ascending: false }))
           ]);
           if (loadVersion !== cloudLoadVersion) return;
           const profileById = new Map(profiles.map(member => [member.id, member]));
           const matchByMemberId = new Map(matches.map(match => [match.member_id, match]));
           const aliasByMemberId = new Map(notes.map(note => [note.member_id, note.member_alias]));
+          const workoutsByMemberId = new Map();
+          workouts.forEach(workout => workoutsByMemberId.set(workout.member_id, [...(workoutsByMemberId.get(workout.member_id) || []), workout]));
+          const workoutSortDate = workout =>
+            parseSessionDate({ id: workout.session_id, dateISO: workout.workout_date, date: workout.workout_date })?.getTime()
+            || Date.parse(workout.updated_at)
+            || 0;
+          workoutsByMemberId.forEach(memberWorkouts => memberWorkouts.sort((a, b) => workoutSortDate(b) - workoutSortDate(a)));
           cloudCoachMembers = profiles.map(member => ({
             ...member,
             coachId: matchByMemberId.get(member.id)?.coach_id || null,
-            memberAlias: aliasByMemberId.get(member.id) || ''
+            memberAlias: aliasByMemberId.get(member.id) || '',
+            workouts: workoutsByMemberId.get(member.id) || []
           }));
           const itemsByPlan = new Map();
           items.forEach(item => itemsByPlan.set(item.plan_id, [...(itemsByPlan.get(item.plan_id) || []), item]));
-          const completedByAssignment = new Map();
-          completions.forEach(completion => {
-            if (completion.completed) completedByAssignment.set(completion.assignment_id, (completedByAssignment.get(completion.assignment_id) || 0) + 1);
-          });
           cloudCoachPlans = plans.map(plan => ({ ...plan, items: itemsByPlan.get(plan.id) || [] }));
           cloudCoachAssignments = assignments.map(assignment => ({
             ...assignment,
             email: profileById.get(assignment.user_id)?.email || '',
-            memberAlias: aliasByMemberId.get(assignment.user_id) || '',
-            completed_count: completedByAssignment.get(assignment.id) || 0
+            memberAlias: aliasByMemberId.get(assignment.user_id) || ''
           }));
         } else {
           const assignments = await queryCloudData(cloudClient.from('plan_assignments').select('*').eq('user_id', cloudUser.id).order('assigned_at', { ascending: false }));
           const planIds = [...new Set(assignments.map(assignment => assignment.plan_id))];
-          const assignmentIds = assignments.map(assignment => assignment.id);
-          const [plans, items, completions] = await Promise.all([
+          const [plans, items, matches] = await Promise.all([
             planIds.length ? queryCloudData(cloudClient.from('workout_plans').select('*').in('id', planIds)) : [],
             planIds.length ? queryCloudData(cloudClient.from('workout_plan_items').select('*').in('plan_id', planIds).order('position')) : [],
-            assignmentIds.length ? queryCloudData(cloudClient.from('plan_item_completions').select('*').in('assignment_id', assignmentIds)) : []
+            queryCloudData(cloudClient.from('coach_members').select('coach_id').eq('member_id', cloudUser.id))
           ]);
+          const memberCoachId = matches[0]?.coach_id || null;
           const coachIds = [...new Set(assignments.map(assignment => assignment.assigned_by))];
           const coaches = coachIds.length ? await queryCloudData(cloudClient.from('profiles').select('id,email').in('id', coachIds)) : [];
           if (loadVersion !== cloudLoadVersion) return;
+          cloudMemberCoachId = memberCoachId;
           const planById = new Map(plans.map(plan => [plan.id, plan]));
           const coachById = new Map(coaches.map(coach => [coach.id, coach]));
           const itemsByPlan = new Map();
           items.forEach(item => itemsByPlan.set(item.plan_id, [...(itemsByPlan.get(item.plan_id) || []), item]));
-          const completionsByAssignment = new Map();
-          completions.forEach(completion => completionsByAssignment.set(completion.assignment_id, [...(completionsByAssignment.get(completion.assignment_id) || []), completion]));
           cloudMemberAssignments = assignments.map(assignment => ({
             assignment,
             plan: planById.get(assignment.plan_id),
             coachEmail: coachById.get(assignment.assigned_by)?.email || '',
-            items: itemsByPlan.get(assignment.plan_id) || [],
-            completions: completionsByAssignment.get(assignment.id) || []
+            items: itemsByPlan.get(assignment.plan_id) || []
           }));
         }
         cloudMessage = '';
@@ -1631,6 +1688,9 @@
           cloudLoading = false;
           renderCloudPlans();
         }
+      }
+      if (loadVersion === cloudLoadVersion && cloudProfile?.role === 'member' && cloudMemberCoachId) {
+        sessions.forEach(queueMemberWorkoutSync);
       }
     }
 
@@ -1796,56 +1856,48 @@
       }
     }
 
-    async function saveCloudPlanItemPerformance(card, saveButton) {
-      if (!card || !saveButton) return;
-      const assignmentId = card.dataset.assignmentId;
-      const itemId = card.dataset.itemId;
+    function startAssignedPlanAsWorkout(assignmentId) {
       const entry = cloudMemberAssignments.find(item => item.assignment.id === assignmentId);
-      if (!entry || !entry.items.some(item => item.id === itemId)) return;
-      const setInputs = [...card.querySelectorAll('[data-plan-set-weight]')];
-      const performedSets = setInputs.map(weightInput => {
-        const index = weightInput.dataset.planSetWeight;
-        const repsInput = card.querySelector(`[data-plan-set-reps="${index}"]`);
-        const doneInput = card.querySelector(`[data-plan-set-done="${index}"]`);
+      if (!entry?.items?.length) {
+        cloudMessage = '该训练计划没有可打开的动作。';
+        renderCloudPlans();
+        return;
+      }
+
+      const now = new Date();
+      const dateISO = getLocalDateInputValue(now);
+      const date = `${now.getMonth() + 1}·${now.getDate()}`;
+      const idSuffix = Date.now();
+      const muscles = [...new Set(entry.items.map(item => item.muscle).filter(muscle => MUSCLE_GROUPS.includes(muscle)))];
+      const exercises = entry.items.map((item, index) => {
+        const sets = Math.max(1, Math.floor(Number(item.sets) || 1));
+        const reps = Math.max(1, Math.floor(Number(item.reps) || 1));
+        const weight = Math.max(0, Number(item.target_weight) || 0);
+        const { brand } = splitNameAndBrand(item.exercise_name);
         return {
-          weight: Math.max(0, Number(weightInput.value) || 0),
-          reps: Math.max(1, Number(repsInput?.value) || 1),
-          done: doneInput?.checked === true
+          id: `ex_${idSuffix}_${index}`,
+          name: item.exercise_name,
+          brand,
+          muscle: item.muscle || '综合',
+          bilateral: false,
+          sets: Array.from({ length: sets }, () => ({ weight, reps, bilateral: false, done: false }))
         };
       });
-      if (!performedSets.length) return;
-      const completed = performedSets.every(set => set.done);
-      const controls = [...card.querySelectorAll('input, [data-save-plan-item]')];
-      controls.forEach(control => { control.disabled = true; });
-      saveButton.textContent = '正在保存…';
-      const message = card.querySelector('[data-plan-item-save-message]');
-      if (message) message.textContent = '';
-      try {
-        const { error } = await cloudClient.from('plan_item_completions').upsert({
-          assignment_id: assignmentId,
-          item_id: itemId,
-          user_id: cloudUser.id,
-          completed,
-          performed_sets: performedSets,
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'assignment_id,item_id' });
-        if (error) throw new Error(error.message);
-        const completion = {
-          assignment_id: assignmentId,
-          item_id: itemId,
-          user_id: cloudUser.id,
-          completed,
-          performed_sets: performedSets,
-          updated_at: new Date().toISOString()
-        };
-        entry.completions = [...entry.completions.filter(item => item.item_id !== itemId), completion];
-        cloudMessage = '训练记录已保存。';
-        renderCloudPlans();
-      } catch (error) {
-        controls.forEach(control => { control.disabled = false; });
-        saveButton.textContent = '重试保存';
-        if (message) message.textContent = `保存失败：${error.message}`;
-      }
+      const session = {
+        id: `d_${idSuffix}`,
+        date,
+        dateISO,
+        focus: muscles.join('&') || '综合',
+        planTitle: entry.plan?.title || '',
+        exercises
+      };
+
+      sessions.unshift(session);
+      activeDayId = session.id;
+      currentView = 'day';
+      saveState();
+      render();
+      showToast(`已将“${entry.plan?.title || '训练计划'}”打开为新训练日`);
     }
 
     function initializeCloudPlans() {
@@ -1866,6 +1918,7 @@
             cloudCoachAssignments = [];
             cloudCoachMembers = [];
             cloudMemberAssignments = [];
+            cloudMemberCoachId = null;
             cloudMessage = '';
             if (cloudUser) {
               setTimeout(() => refreshCloudAccount(), 0);
@@ -2084,7 +2137,7 @@
       cloudPlanExerciseMode = true;
       editingExId = null;
       document.getElementById('modalTitle').textContent = `添加到${formatPlanDayLabel(selectedPlanDraftDay)}`;
-      document.getElementById('exNameLabel').textContent = '动作名称（点选历史动作，或输入名称用于计划）';
+      document.getElementById('exNameLabel').textContent = '动作名称（点选动作库中的动作，或输入名称用于计划）';
       const lastItem = planDraftItems.filter(item => item.day_label === selectedPlanDraftDay).at(-1);
       selectedExMuscle = MUSCLE_GROUPS.includes(lastItem?.muscle) ? lastItem.muscle : '胸';
       document.getElementById('inputExMuscle').value = selectedExMuscle;
@@ -2370,7 +2423,7 @@
 
     render();
     initializeCloudPlans();
-    if (migratedExerciseNameCount) showToast(`已统一 ${migratedExerciseNameCount} 条历史动作名称`);
+    if (migratedExerciseNameCount) showToast(`已整理 ${migratedExerciseNameCount} 条动作库记录`);
   </script>
 </body>
 </html>

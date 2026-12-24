@@ -61,6 +61,19 @@ create table if not exists public.plan_item_completions (
   primary key (assignment_id, item_id)
 );
 
+create table if not exists public.member_workout_logs (
+  coach_id uuid not null references auth.users (id) on delete cascade,
+  member_id uuid not null references auth.users (id) on delete cascade,
+  session_id text not null,
+  workout_date text not null,
+  focus text not null default '',
+  plan_title text not null default '',
+  completed boolean not null default false,
+  exercises jsonb not null default '[]'::jsonb check (jsonb_typeof(exercises) = 'array'),
+  updated_at timestamptz not null default now(),
+  primary key (coach_id, member_id, session_id)
+);
+
 alter table public.plan_item_completions
   add column if not exists performed_sets jsonb not null default '[]'::jsonb;
 
@@ -106,6 +119,8 @@ create index if not exists plan_item_completions_user_idx
   on public.plan_item_completions (user_id, updated_at desc);
 create index if not exists coach_members_coach_idx
   on public.coach_members (coach_id, matched_at desc);
+create index if not exists member_workout_logs_coach_member_idx
+  on public.member_workout_logs (coach_id, member_id, updated_at desc);
 
 create or replace function public.is_coach(_user_id uuid)
 returns boolean
@@ -172,6 +187,7 @@ alter table public.workout_plans enable row level security;
 alter table public.workout_plan_items enable row level security;
 alter table public.plan_assignments enable row level security;
 alter table public.plan_item_completions enable row level security;
+alter table public.member_workout_logs enable row level security;
 
 grant select on public.profiles to authenticated;
 grant select, insert, delete on public.coach_members to authenticated;
@@ -180,6 +196,7 @@ grant select, insert, update, delete on public.workout_plans to authenticated;
 grant select, insert, update, delete on public.workout_plan_items to authenticated;
 grant select, insert, update, delete on public.plan_assignments to authenticated;
 grant select, insert, update, delete on public.plan_item_completions to authenticated;
+grant select, insert, update on public.member_workout_logs to authenticated;
 
 drop policy if exists "Profiles visible to owner and coaches" on public.profiles;
 create policy "Profiles visible to owner and coaches"
@@ -440,6 +457,54 @@ create policy "Members delete their own plan completions"
       join public.coach_members cm
         on cm.member_id = a.user_id and cm.coach_id = a.assigned_by
       where a.id = plan_item_completions.assignment_id and a.user_id = auth.uid()
+    )
+  );
+
+drop policy if exists "Members and their coaches read workout logs" on public.member_workout_logs;
+create policy "Members and their coaches read workout logs"
+  on public.member_workout_logs for select to authenticated
+  using (
+    member_id = auth.uid()
+    or (
+      coach_id = auth.uid()
+      and public.is_coach(auth.uid())
+      and exists (
+        select 1 from public.coach_members cm
+        where cm.member_id = member_workout_logs.member_id
+          and cm.coach_id = auth.uid()
+      )
+    )
+  );
+
+drop policy if exists "Members sync workouts to their current coach" on public.member_workout_logs;
+create policy "Members sync workouts to their current coach"
+  on public.member_workout_logs for insert to authenticated
+  with check (
+    member_id = auth.uid()
+    and exists (
+      select 1 from public.coach_members cm
+      where cm.member_id = auth.uid()
+        and cm.coach_id = member_workout_logs.coach_id
+    )
+  );
+
+drop policy if exists "Members update workouts shared with their current coach" on public.member_workout_logs;
+create policy "Members update workouts shared with their current coach"
+  on public.member_workout_logs for update to authenticated
+  using (
+    member_id = auth.uid()
+    and exists (
+      select 1 from public.coach_members cm
+      where cm.member_id = auth.uid()
+        and cm.coach_id = member_workout_logs.coach_id
+    )
+  )
+  with check (
+    member_id = auth.uid()
+    and exists (
+      select 1 from public.coach_members cm
+      where cm.member_id = auth.uid()
+        and cm.coach_id = member_workout_logs.coach_id
     )
   );
 

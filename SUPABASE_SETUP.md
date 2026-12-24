@@ -2,17 +2,17 @@
 
 The site remains hosted on GitHub Pages. Supabase provides email/password
 authentication and cloud storage for coach-created workout plans, assignments,
-per-set training results, and coach/member matches. Existing personal workout
-logs remain in each browser's local storage.
+coach/member matches, and a shared copy of matched members' training logs.
+Training logs remain in each browser's local storage as the source of truth.
 
 ## Configure Supabase
 
 1. Create a Supabase project.
 2. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql).
    When updating an existing project, run the updated schema in SQL Editor
-   before using the new coach/member features. It adds the match and per-set
-   result tables/columns and links existing members to the coach who most
-   recently assigned them a plan.
+   before using the new coach/member features. It adds the match, per-set
+   result, and shared training-log tables/columns and links existing members
+   to the coach who most recently assigned them a plan.
 3. In **Authentication → URL Configuration**, set the Site URL to
    `https://chinesefoodaa.github.io/zhazha/` and add that URL to the redirect
    allow list.
@@ -47,6 +47,7 @@ the new coach/member features:
     select
       to_regclass('public.coach_members') as coach_members,
       to_regclass('public.coach_member_notes') as coach_member_notes,
+      to_regclass('public.member_workout_logs') as member_workout_logs,
       to_regclass('public.app_schema_migrations') as schema_migrations;
 
     select column_name
@@ -60,11 +61,11 @@ the new coach/member features:
     where version = 1;
     ```
 
-The schema creates the coach/member matching and private-note tables, adds
-per-set results, refreshes row-level security policies, and links existing
-members to the coach who most recently assigned them a plan. It does not erase
-workout plans or training records. It is safe to rerun: the legacy-member
-backfill is recorded once in `app_schema_migrations`.
+The schema creates the coach/member matching, private-note, and shared
+training-log tables, adds per-set results, refreshes row-level security
+policies, and links existing members to the coach who most recently assigned
+them a plan. It does not erase workout plans or training records. It is safe to
+rerun: the legacy-member backfill is recorded once in `app_schema_migrations`.
 
 ## Set up the coach account
 
@@ -82,14 +83,22 @@ backfill is recorded once in `app_schema_migrations`.
    coach can choose a registered account from the list, add a coach-only
    display name, and match the account. A member can be matched to only one
    coach at a time; each coach account can manage its own matched members.
-5. Assign plans from the matched-member selector on each plan. Members can
-   change weight and reps for each set and mark sets complete individually.
+5. Assign plans from the matched-member selector on each plan. Members open an
+   assigned plan with **打开为新训练日**; its exercises and target sets,
+   weights, and reps are copied into their normal workout log, where they can
+   edit and record each set. While matched to a coach, all local training
+   history—including records created before the match—is synchronized to that
+   coach and shown in **成员管理 → 训练记录**. New and edited records sync
+   automatically. The cloud copy does not mark the assigned plan complete.
    Cancelling a match requires two confirmations; it hides that coach's plans
-   from the member but keeps assignments and training results for historical
-   reference. The member can then match with another coach.
+   from the member and stops further syncing, while preserving assignments and
+   already-synchronized cloud records. The former coach loses access to those
+   records. The member can then match with another coach.
 
 Row Level Security is enabled for every application table. Coaches can browse
 registered member emails, but a member's display name is private to the coach
-who set it. Members can read plans only from their currently matched coach and
-update their own per-set results; coaches can manage their own plans and see
-progress for their assignments.
+who set it. Members can read plans only from their currently matched coach.
+Coaches can manage their own plans, see their assignments, and view the
+training records synchronized by their matched members. Legacy cloud
+completion records are retained but are no longer updated by the member plan
+interface.
