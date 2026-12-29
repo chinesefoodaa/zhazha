@@ -94,6 +94,9 @@
 
         <!-- 右侧操作按钮 -->
         <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnDeleteCurrentSession" onclick="deleteCurrentSession()" title="删除当前训练日" aria-label="删除本日" class="hidden px-2.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold shadow-sm transition shrink-0">
+            删除本日
+          </button>
           <button onclick="openNewSessionModal()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1">
             <span>＋</span><span class="hidden sm:inline">新训练日</span><span class="sm:hidden">新记录</span>
           </button>
@@ -993,6 +996,7 @@
 
     function switchView(view) {
       currentView = view;
+      updateDeleteCurrentSessionButton();
       ['workout', 'trends', 'library', 'plans'].forEach(v => {
         document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
       });
@@ -1007,6 +1011,25 @@
       if (view === 'trends') renderTrendsView();
       if (view === 'library') renderLibraryView();
       if (view === 'plans') renderPlansView();
+    }
+
+    function updateDeleteCurrentSessionButton() {
+      const button = document.getElementById('btnDeleteCurrentSession');
+      button?.classList.toggle('hidden', currentView !== 'workout' || !getSession(activeSessionId));
+    }
+
+    function deleteCurrentSession() {
+      const sessionIndex = state.sessions.findIndex(session => session.id === activeSessionId);
+      if (sessionIndex < 0) return;
+      const session = state.sessions[sessionIndex];
+      if (!window.confirm(`确定删除 ${formatShortDate(session.date)} 这一天的训练记录吗？此操作不可撤销。`)) return;
+
+      state.sessions.splice(sessionIndex, 1);
+      activeSessionId = state.sessions[Math.min(sessionIndex, state.sessions.length - 1)]?.id || null;
+      saveState();
+      updateDeleteCurrentSessionButton();
+      renderWorkoutView();
+      showToast('已删除本日训练记录');
     }
 
     // ==================== 视图 1：训练记录 ====================
