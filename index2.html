@@ -202,9 +202,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <button onclick="switchView('workout')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">← 返回主界面</button>
               <h2 class="text-sm font-bold text-slate-900">云端训练计划与分配</h2>
-              <span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold">预览演示</span>
             </div>
             <p class="text-[11px] text-slate-500 mt-1">教练可创建并分配计划，学员可查看并一键导入「今日训练」跟练</p>
           </div>
@@ -222,8 +220,13 @@
           <input id="cpStudent" type="text" value="学员 · 小林" placeholder="分配给学员" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none" />
           <input id="cpNote" type="text" placeholder="教练嘱咐（选填）" class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none" />
         </div>
+        <div class="space-y-2">
+          <button onclick="openAddExerciseModal('coachPlan')" class="w-full py-3 rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50/60 hover:bg-blue-50 hover:border-blue-400 text-blue-700 font-bold text-sm transition flex items-center justify-center gap-2">
+            <span class="text-lg leading-none">＋</span>添加动作
+          </button>
+          <div id="coachPlanDraftActions" class="space-y-2"></div>
+        </div>
         <div class="flex items-center justify-between gap-2 pt-1">
-          <span class="text-[11px] text-slate-400">将默认包含动作库前 3 个动作作为演示</span>
           <button onclick="createCoachPlan()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition">发布并分配计划</button>
         </div>
       </div>
@@ -943,6 +946,8 @@
     let trendBrandFilter = 'ALL';
     let editingBrandImage = null;
     let planRole = 'student';
+    let addExerciseTarget = 'session';
+    let coachPlanDraftItems = [];
     let restTimerInterval = null;
     let restTimerTotal = 90;
     let restTimerRemaining = 90;
@@ -1208,10 +1213,13 @@
     function closeRestTimer() { clearInterval(restTimerInterval); document.getElementById('restTimerBar').classList.add('hidden'); }
 
     // ==================== 添加动作弹窗 ====================
-    function openAddExerciseModal() {
+    function openAddExerciseModal(target = 'session') {
+      addExerciseTarget = target;
       selectedModalExId = null; selectedModalBrand = null;
       document.getElementById('modalConfigPanel').classList.add('hidden');
       document.getElementById('confirmAddExBtn').disabled = true;
+      document.querySelector('#addExerciseModal h3').textContent = target === 'coachPlan' ? '为训练计划添加动作' : '添加动作 & 选择器械品牌';
+      document.getElementById('confirmAddExBtn').textContent = target === 'coachPlan' ? '添加到训练计划' : '确认添加到训练日';
       renderModalPartFilter();
       renderModalExerciseGrid();
       document.getElementById('addExerciseModal').classList.remove('hidden');
@@ -1277,12 +1285,29 @@
       document.getElementById('cfgEffectivePreview').textContent = `折算有效重量：${eff} kg`;
     }
     function confirmAddExercise() {
-      const s = getSession(activeSessionId); const ex = getExercise(selectedModalExId);
-      if (!s || !ex) return;
+      const ex = getExercise(selectedModalExId);
+      if (!ex) return;
       const w = parseFloat(document.getElementById('cfgWeight').value) || 0;
       const setsCount = parseInt(document.getElementById('cfgSets').value, 10) || 4;
       const reps = parseInt(document.getElementById('cfgReps').value, 10) || 10;
       const bw = parseFloat(document.getElementById('cfgBaseWeight').value) || 0;
+      if (addExerciseTarget === 'coachPlan') {
+        coachPlanDraftItems.push({
+          id: `cp_${Date.now()}_${coachPlanDraftItems.length}`,
+          exId: ex.id,
+          brandName: selectedModalBrand,
+          sets: setsCount,
+          reps,
+          weight: calcEffectiveWeightKg(w, cfgUnit, cfgUnilateral, bw),
+        });
+        renderCoachPlanDraftItems();
+        closeModal('addExerciseModal');
+        showToast(`已添加「${ex.name} · ${selectedModalBrand}」到计划`);
+        return;
+      }
+
+      const s = getSession(activeSessionId);
+      if (!s) return;
       s.items.push({
         id: 'i_' + Date.now(), exId: ex.id, brandName: selectedModalBrand,
         sets: Array.from({ length: setsCount }, () => ({ type: '1', weight: w, unit: cfgUnit, unilateral: cfgUnilateral, baseWeight: bw, reps, rpe: '适中', done: false })),
@@ -1554,6 +1579,7 @@
 
     function renderPlansView() {
       ensureDefaultPlans();
+      renderCoachPlanDraftItems();
       const listEl = document.getElementById('plansList');
       listEl.innerHTML = state.plans.length ? state.plans.map(plan => `
         <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-soft space-y-3">
@@ -1583,18 +1609,42 @@
         </div>`).join('') : `<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-200/70">暂无分配的训练计划</div>`;
     }
 
+    function renderCoachPlanDraftItems() {
+      const container = document.getElementById('coachPlanDraftActions');
+      if (!container) return;
+      container.innerHTML = coachPlanDraftItems.map((item, index) => {
+        const ex = getExercise(item.exId);
+        if (!ex) return '';
+        return `<div class="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-slate-200/80">
+          <div class="w-9 h-9 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0 overflow-hidden">${renderExerciseVisual(ex, item.brandName)}</div>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-bold text-slate-800 truncate">${ex.name} <span class="text-blue-600 font-semibold">· ${item.brandName}</span></div>
+            <div class="text-[10px] text-slate-500">${item.weight}kg × ${item.reps}次 × ${item.sets}组</div>
+          </div>
+          <button onclick="removeCoachPlanDraftItem(${index})" aria-label="移除${ex.name}" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold shrink-0">移除</button>
+        </div>`;
+      }).join('');
+    }
+
+    function removeCoachPlanDraftItem(index) {
+      coachPlanDraftItems.splice(index, 1);
+      renderCoachPlanDraftItems();
+    }
+
     function createCoachPlan() {
       ensureDefaultPlans();
       const title = document.getElementById('cpTitle').value.trim();
       if (!title) { showToast('请填写计划标题'); return; }
+      if (!coachPlanDraftItems.length) { showToast('请至少添加一个动作'); return; }
       const student = document.getElementById('cpStudent').value.trim() || '学员 · 小林';
       const note = document.getElementById('cpNote').value.trim();
       state.plans.unshift({
         id: 'p_' + Date.now(), title, coach: '张教练', student, note, assignedDate: new Date().toISOString().slice(0, 10),
-        items: state.exercises.slice(0, 3).map(ex => ({ exId: ex.id, brandName: ex.brands[0]?.name || '通用器械', sets: ex.brands[0]?.lastSets || 4, reps: ex.brands[0]?.lastReps || 10, weight: ex.brands[0]?.lastWeight || 20 })),
+        items: coachPlanDraftItems.map(({ exId, brandName, sets, reps, weight }) => ({ exId, brandName, sets, reps, weight })),
       });
       saveState();
       document.getElementById('cpTitle').value = ''; document.getElementById('cpNote').value = '';
+      coachPlanDraftItems = [];
       renderPlansView(); showToast(`已分配计划给「${student}」`);
     }
 
