@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>My Training · 健身记录与打卡卡片（升级预览版）</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+          },
+          boxShadow: {
+            soft: '0 2px 12px rgba(15, 23, 42, 0.05)',
+            card: '0 4px 20px rgba(15, 23, 42, 0.06)',
+            float: '0 10px 30px rgba(15, 23, 42, 0.16)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f5f7fa;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body class="min-h-screen pb-28 antialiased">
+
+  <!-- ==================== 顶部导航与统计栏 ==================== -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-3xl mx-auto px-4 pt-3 pb-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <!-- 左上角 Logo / 账号与角色菜单入口 -->
+        <div class="relative flex items-center gap-2.5 min-w-0">
+          <button onclick="toggleAccountMenu(event)" title="点击打开账号与角色菜单" class="w-9 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white flex items-center justify-center shadow-sm shrink-0 transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
+            </svg>
+          </button>
+          <div onclick="toggleAccountMenu(event)" class="min-w-0 cursor-pointer select-none">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-tight truncate flex items-center gap-1">
+              My Training
+              <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </h1>
+            <p class="text-[11px] font-medium text-slate-500 truncate">个人健身记录卡片 · 升级预览版</p>
+          </div>
+
+          <!-- 左上角下拉菜单 -->
+          <div id="accountMenu" class="hidden absolute top-11 left-0 z-50 w-56 bg-white rounded-2xl shadow-float border border-slate-200/80 p-1.5 animate-fade-in">
+            <div class="px-3 py-2 border-b border-slate-100 mb-1">
+              <div class="text-xs font-extrabold text-slate-900">我的账号</div>
+              <div id="accountMenuRoleText" class="text-[10px] text-slate-500 mt-0.5">当前视角：学员端</div>
+            </div>
+            <button onclick="openAccountModal()" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-slate-50 text-left text-xs font-semibold text-slate-700 transition">
+              <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </span>
+              进入我的账号
+            </button>
+            <button onclick="enterPlanRoleFromMenu('coach')" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-blue-50 text-left text-xs font-semibold text-slate-700 hover:text-blue-700 transition">
+              <span class="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7l3-7z"/></svg>
+              </span>
+              教练端 · 分配计划
+            </button>
+            <button onclick="enterPlanRoleFromMenu('student')" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-emerald-50 text-left text-xs font-semibold text-slate-700 hover:text-emerald-700 transition">
+              <span class="w-6 h-6 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              </span>
+              学员端 · 获取训练计划
+            </button>
+          </div>
+        </div>
+
+        <!-- 右侧操作按钮 -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openNewSessionModal()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1">
+            <span>＋</span><span class="hidden sm:inline">新训练日</span><span class="sm:hidden">新记录</span>
+          </button>
+          <button onclick="openSettingsModal()" title="设置（导入 / 导出 / 重置）" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 主功能视图切换 Tab（保持清爽三栏） -->
+      <div class="flex items-center gap-1 mt-3 bg-slate-100 p-1 rounded-xl">
+        <button data-tab="workout" onclick="switchView('workout')" class="view-tab flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-sm">训练记录</button>
+        <button data-tab="trends" onclick="switchView('trends')" class="view-tab flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition text-slate-500 hover:text-slate-800">品牌趋势</button>
+        <button data-tab="library" onclick="switchView('library')" class="view-tab flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition text-slate-500 hover:text-slate-800">动作库&图例</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主内容容器 ==================== -->
+  <main class="max-w-3xl mx-auto px-4 pt-4">
+
+    <!-- 紧凑统计摘要条 -->
+    <section id="statsBar" class="grid grid-cols-3 gap-2.5 mb-4">
+      <div class="bg-white rounded-2xl p-3 border border-slate-200/70 shadow-soft">
+        <div class="text-[11px] font-medium text-slate-500">训练天数</div>
+        <div id="statDays" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">0 <span class="text-xs font-medium text-slate-400">天</span></div>
+      </div>
+      <div class="bg-white rounded-2xl p-3 border border-slate-200/70 shadow-soft">
+        <div class="text-[11px] font-medium text-slate-500">完成正式组</div>
+        <div id="statSets" class="text-lg sm:text-xl font-extrabold text-blue-600 mt-0.5">0 <span class="text-xs font-medium text-slate-400">组</span></div>
+      </div>
+      <div class="bg-white rounded-2xl p-3 border border-slate-200/70 shadow-soft">
+        <div class="text-[11px] font-medium text-slate-500">累计有效容量</div>
+        <div id="statVolume" class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-0.5">0 <span class="text-xs font-medium text-slate-400">kg</span></div>
+      </div>
+    </section>
+
+    <!-- 视图 1：训练记录 -->
+    <section id="view-workout" class="animate-fade-in">
+      <div id="sessionTabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-3"></div>
+      <div id="activeSessionHeader" class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-soft mb-4"></div>
+      <div id="exerciseCardList" class="space-y-4"></div>
+      <button onclick="openAddExerciseModal()" class="mt-4 w-full py-3.5 rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50/60 hover:bg-blue-50 hover:border-blue-400 text-blue-700 font-bold text-sm transition flex items-center justify-center gap-2 active:scale-[0.99]">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+        添加动作到今日训练
+      </button>
+    </section>
+
+    <!-- 视图 2：品牌趋势分析 -->
+    <section id="view-trends" class="hidden animate-fade-in space-y-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-soft">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">单动作进度趋势（按器械品牌去噪）</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">切换不同品牌标签，避免不同器械配重差异导致的曲线失真</p>
+          </div>
+          <select id="trendExerciseSelect" onchange="onTrendExerciseChange()" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+        </div>
+        <div id="trendBrandPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 mb-4"></div>
+        <div id="trendSummaryCards" class="grid grid-cols-3 gap-2 mb-4"></div>
+        <div class="mb-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-700">有效容量趋势 (kg)</span>
+            <span class="text-[10px] text-slate-400">已自动折算 lbs 与单边×2，排除热身组</span>
+          </div>
+          <div id="chartVolumeContainer" class="w-full h-48 bg-slate-50/70 rounded-xl border border-slate-100 p-2"></div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-700">单次训练最高折算重量 (kg)</span>
+            <span class="text-[10px] text-slate-400">含空载自重基准</span>
+          </div>
+          <div id="chartMaxContainer" class="w-full h-44 bg-slate-50/70 rounded-xl border border-slate-100 p-2"></div>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-soft">
+        <h3 class="text-xs font-bold text-slate-700 mb-3">筛选条件下的历史记录明细</h3>
+        <div id="trendHistoryList" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- 视图 3：动作库 & 图例管理 -->
+    <section id="view-library" class="hidden animate-fade-in space-y-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-soft">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">动作总数据库 & 器械图例</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">管理多品牌参数（单位/单双边/空载重）及实拍图例</p>
+          </div>
+          <button onclick="openNewExerciseModal()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition shrink-0">＋ 新动作</button>
+        </div>
+        <div id="libraryPartFilter" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2"></div>
+      </div>
+      <div id="libraryList" class="space-y-3"></div>
+    </section>
+
+    <!-- 视图 4：云端训练计划（由左上角图标菜单进入） -->
+    <section id="view-plans" class="hidden animate-fade-in space-y-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-soft">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="switchView('workout')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">← 返回主界面</button>
+              <h2 class="text-sm font-bold text-slate-900">云端训练计划与分配</h2>
+              <span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold">预览演示</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1">教练可创建并分配计划，学员可查看并一键导入「今日训练」跟练</p>
+          </div>
+          <div class="flex items-center bg-slate-100 p-1 rounded-xl shrink-0">
+            <button id="roleStudentBtn" onclick="setPlanRole('student')" class="px-3 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-sm">学员端</button>
+            <button id="roleCoachBtn" onclick="setPlanRole('coach')" class="px-3 py-1 rounded-lg text-xs font-bold transition text-slate-500 hover:text-slate-800">教练端</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="coachCreatePanel" class="hidden bg-white rounded-2xl p-4 border border-blue-200/80 shadow-soft space-y-3">
+        <div class="text-xs font-extrabold text-blue-700">教练创建并分配新计划</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input id="cpTitle" type="text" placeholder="计划标题，如：胸肩增肌 A" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          <input id="cpStudent" type="text" value="学员 · 小林" placeholder="分配给学员" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          <input id="cpNote" type="text" placeholder="教练嘱咐（选填）" class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <span class="text-[11px] text-slate-400">将默认包含动作库前 3 个动作作为演示</span>
+          <button onclick="createCoachPlan()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition">发布并分配计划</button>
+        </div>
+      </div>
+
+      <div id="plansList" class="space-y-3"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 浮动组间休息计时器 ==================== -->
+  <div id="restTimerBar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-24px)] max-w-md bg-slate-900 text-white rounded-2xl shadow-float px-4 py-3 border border-slate-700/80 animate-fade-in">
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="relative w-11 h-11 flex items-center justify-center rounded-xl bg-blue-600/20 border border-blue-500/40 shrink-0">
+          <span id="timerDisplay" class="text-sm font-extrabold tabular-nums text-blue-300">01:30</span>
+        </div>
+        <div class="min-w-0">
+          <div class="text-xs font-bold leading-tight">组间休息计时</div>
+          <div class="flex items-center gap-1 mt-1">
+            <button onclick="setTimerDuration(60)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-medium text-slate-300">60s</button>
+            <button onclick="setTimerDuration(90)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-medium text-slate-300">90s</button>
+            <button onclick="setTimerDuration(120)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-medium text-slate-300">120s</button>
+            <button onclick="addTimerSeconds(15)" class="px-1.5 py-0.5 rounded bg-blue-600/30 hover:bg-blue-600/50 text-[10px] font-semibold text-blue-200">+15s</button>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="timerPauseBtn" onclick="toggleTimerPause()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">暂停</button>
+        <button onclick="closeRestTimer()" class="p-1.5 rounded-xl bg-slate-800 hover:bg-rose-600/80 text-slate-300 hover:text-white transition">✕</button>
+      </div>
+    </div>
+    <div class="w-full h-1 bg-slate-800 rounded-full overflow-hidden mt-2.5">
+      <div id="timerProgress" class="h-full bg-blue-500 transition-all duration-300" style="width: 100%"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：添加动作 ==================== -->
+  <div id="addExerciseModal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-xl rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col shadow-2xl animate-fade-in overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">添加动作 & 选择器械品牌</h3>
+          <p class="text-[11px] text-slate-500">点击动作后可直接切换品牌，自动带出上次重量与历史记录</p>
+        </div>
+        <button onclick="closeModal('addExerciseModal')" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto flex-1 space-y-4">
+        <div id="modalPartFilter" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+        <div id="modalExerciseGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+        <div id="modalConfigPanel" class="hidden rounded-2xl border border-blue-200 bg-blue-50/50 p-4 space-y-3.5 animate-fade-in">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="cfgIcon" class="w-11 h-11 rounded-xl bg-white border border-blue-100 flex items-center justify-center shrink-0 overflow-hidden"></div>
+            <div class="min-w-0">
+              <div id="cfgExName" class="text-sm font-extrabold text-slate-900 truncate"></div>
+              <div id="cfgExPart" class="text-[11px] text-slate-500"></div>
+            </div>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold text-slate-600 mb-1.5">选择器械品牌（自动切换参数与历史）</div>
+            <div id="cfgBrandPills" class="flex items-center gap-1.5 flex-wrap"></div>
+          </div>
+          <div id="cfgLastHint" class="rounded-xl bg-white border border-slate-200/80 px-3 py-2 text-[11px] text-slate-600 flex items-center gap-2"></div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1">表显重量</label>
+              <input id="cfgWeight" type="number" step="0.5" oninput="updateCfgPreview()" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1">组数</label>
+              <input id="cfgSets" type="number" min="1" max="20" value="4" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1">每组次数</label>
+              <input id="cfgReps" type="number" min="1" max="100" value="10" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1">空载自重 (kg)</label>
+              <input id="cfgBaseWeight" type="number" step="0.5" value="0" oninput="updateCfgPreview()" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            </div>
+          </div>
+          <div class="flex items-center gap-3 flex-wrap pt-1">
+            <div class="flex items-center bg-white border border-slate-200 rounded-xl p-0.5">
+              <button type="button" id="cfgUnitKg" onclick="setCfgUnit('kg')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition">kg</button>
+              <button type="button" id="cfgUnitLbs" onclick="setCfgUnit('lbs')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition">lbs</button>
+            </div>
+            <div class="flex items-center bg-white border border-slate-200 rounded-xl p-0.5">
+              <button type="button" id="cfgModeTotal" onclick="setCfgUnilateral(false)" class="px-2.5 py-1 rounded-lg text-xs font-bold transition">总重</button>
+              <button type="button" id="cfgModeUni" onclick="setCfgUnilateral(true)" class="px-2.5 py-1 rounded-lg text-xs font-bold transition">单边×2</button>
+            </div>
+            <span id="cfgEffectivePreview" class="text-[11px] font-semibold text-blue-700 ml-auto"></span>
+          </div>
+        </div>
+      </div>
+      <div class="p-4 border-t border-slate-100 bg-white">
+        <button id="confirmAddExBtn" onclick="confirmAddExercise()" disabled class="w-full py-3 rounded-2xl bg-blue-600 disabled:bg-slate-200 disabled:text-slate-400 hover:bg-blue-700 text-white font-bold text-sm transition active:scale-[0.99]">确认添加到训练日</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：新建训练日 ==================== -->
+  <div id="newSessionModal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl animate-fade-in space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">新建训练日</h3>
+        <button onclick="closeModal('newSessionModal')" class="p-1.5 rounded-xl bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">日期</label>
+          <input id="newSessionDate" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">训练部位（可多选）</label>
+          <div id="newSessionParts" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">训练标题 / 备注</label>
+          <input id="newSessionNote" type="text" placeholder="例如：胸肩强化日" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+        </div>
+      </div>
+      <button onclick="createNewSession()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">创建并开始记录</button>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：编辑品牌与图例 ==================== -->
+  <div id="brandEditModal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col shadow-2xl animate-fade-in overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <h3 id="brandEditTitle" class="text-base font-extrabold text-slate-900">编辑器械品牌与图例</h3>
+        <button onclick="closeModal('brandEditModal')" class="p-1.5 rounded-xl bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-3.5 flex-1">
+        <input type="hidden" id="beExId" />
+        <input type="hidden" id="beOldBrandName" />
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">器械品牌 / 型号名称</label>
+          <input id="beBrandName" type="text" placeholder="如 Hammer / Nautilus / DHZ / Mmart / Vita" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">默认单位</label>
+            <select id="beUnit" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold bg-white">
+              <option value="kg">kg (公斤)</option>
+              <option value="lbs">lbs (磅，自动换算kg)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">空载自重 (kg)</label>
+            <input id="beBaseWeight" type="number" step="0.5" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold" />
+          </div>
+        </div>
+        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/70 cursor-pointer">
+          <input id="beUnilateral" type="checkbox" class="w-4 h-4 accent-blue-600 rounded" />
+          <div>
+            <div class="text-xs font-bold text-slate-800">单边挂片 / 单手计重（自动 ×2）</div>
+            <div class="text-[10px] text-slate-500">适合 Hammer 划船、哑铃推举等习惯只记单边的器械</div>
+          </div>
+        </label>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">器械实拍图 / 动作示意图（可选）</label>
+          <div class="flex items-center gap-3">
+            <div id="beImgPreview" class="w-16 h-16 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0"></div>
+            <div class="flex-1 space-y-1.5">
+              <label class="inline-block px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer transition">
+                上传图片预览
+                <input type="file" accept="image/*" onchange="handleBrandImageUpload(event)" class="hidden" />
+              </label>
+              <button type="button" onclick="clearBrandImage()" class="ml-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold">恢复SVG图标</button>
+              <p class="text-[10px] text-slate-400">本地浏览器预览，自动保存至 localStorage</p>
+            </div>
+          </div>
+        </div>
+  <!-- ==================== 弹窗：设置（导入/导出/重置） ==================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl animate-fade-in space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">数据与设置</h3>
+        <button onclick="closeModal('settingsModal')" class="p-1.5 rounded-xl bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <div class="space-y-2 pt-1">
+        <label class="w-full flex items-center gap-3 p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200/70 text-emerald-800 cursor-pointer transition">
+          <span class="w-8 h-8 rounded-xl bg-white text-emerald-600 flex items-center justify-center shrink-0 shadow-xs">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </span>
+          <div class="text-left">
+            <div class="text-xs font-extrabold">导入备份 JSON</div>
+            <div class="text-[10px] text-emerald-600/90">支持导入原始 17 天记录</div>
+          </div>
+          <input type="file" accept=".json,application/json" onchange="handleImportBackup(event); closeModal('settingsModal');" class="hidden" />
+        </label>
+
+        <button onclick="exportDataJSON(); closeModal('settingsModal');" class="w-full flex items-center gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 text-slate-800 transition">
+          <span class="w-8 h-8 rounded-xl bg-white text-slate-600 flex items-center justify-center shrink-0 shadow-xs">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+          </span>
+          <div class="text-left">
+            <div class="text-xs font-extrabold">导出备份 JSON</div>
+            <div class="text-[10px] text-slate-500">保存当前所有训练与动作库</div>
+          </div>
+        </button>
+
+        <button onclick="closeModal('settingsModal'); openResetConfirm();" class="w-full flex items-center gap-3 p-3 rounded-2xl bg-rose-50/70 hover:bg-rose-50 border border-rose-200/60 text-rose-700 transition">
+          <span class="w-8 h-8 rounded-xl bg-white text-rose-500 flex items-center justify-center shrink-0 shadow-xs">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </span>
+          <div class="text-left">
+            <div class="text-xs font-extrabold">重置演示数据</div>
+            <div class="text-[10px] text-rose-500/90">清空本地修改并恢复默认</div>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：重置确认 ==================== -->
+  <div id="resetConfirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl animate-fade-in text-center space-y-3">
+      <div class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </div>
+      <h3 class="text-sm font-extrabold text-slate-900">重置为默认演示数据？</h3>
+      <p class="text-xs text-slate-500">当前本地修改将被清空，并恢复预设的训练日、多品牌参数与历史趋势数据。</p>
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeModal('resetConfirmModal')" class="flex-1 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">取消</button>
+        <button onclick="confirmResetDemoData()" class="flex-1 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">确认重置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Toast 轻提示 ==================== -->
+  <div id="toast" class="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-slate-900/90 text-white text-xs font-semibold shadow-lg opacity-0 transition-opacity duration-200"></div>
+
+  <script>
+    const STORAGE_KEY = 'my_training_upgraded_v3';
+    const LBS_TO_KG = 0.45359237;
+    const BODY_PARTS = ['胸', '背', '肩', '腿', '手臂', '腹'];
+
+    function calcEffectiveWeightKg(weight, unit = 'kg', unilateral = false, baseWeight = 0) {
+      const w = parseFloat(weight) || 0;
+      const bw = parseFloat(baseWeight) || 0;
+      const wKg = unit === 'lbs' ? w * LBS_TO_KG : w;
+      const total = (unilateral ? wKg * 2 : wKg) + bw;
+      return Math.round(total * 10) / 10;
+    }
+
+    function calcSetVolumeKg(set) {
+      if (!set) return 0;
+      return calcEffectiveWeightKg(set.weight, set.unit, set.unilateral, set.baseWeight) * (parseInt(set.reps, 10) || 0);
+    }
+
+    function formatShortDate(dateStr) {
+      if (!dateStr) return '';
+      if (dateStr.includes('·')) return dateStr;
+      const parts = dateStr.split('-');
+      return parts.length === 3 ? `${parseInt(parts[1], 10)}·${parseInt(parts[2], 10)}` : dateStr;
+    }
+
+    function getPartIcon(part) {
+      const icons = {
+        '全部': '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+        '胸': '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9c0-2 2-4 5-4s3 2 3 2 0-2 3-2 5 2 5 4c0 4-3 7-8 7s-8-3-8-7z" fill="currentColor" fill-opacity="0.18"/></svg>',
+        '背': '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 5h12l-2 14H8L6 5z" fill="currentColor" fill-opacity="0.18"/><line x1="12" y1="5" x2="12" y2="19"/></svg>',
+        '肩': '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="6" r="2.5"/><path d="M4 15c0-4 3-6 8-6s8 2 8 6" fill="currentColor" fill-opacity="0.18"/></svg>',
+        '腿': '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 4h3l1 8-2 8H7l2-8-1-8zm8 0h-3l-1 8 2 8h3l-2-8 1-8z" fill="currentColor" fill-opacity="0.16"/></svg>',
+        '手臂': '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17l3-5 4-4 3 3-4 4-6 2z" fill="currentColor" fill-opacity="0.18"/><circle cx="16.5" cy="7.5" r="2.5"/></svg>',
+        '腹': '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="4" width="10" height="16" rx="3" fill="currentColor" fill-opacity="0.18"/><line x1="7" y1="9.5" x2="17" y2="9.5"/><line x1="7" y1="14.5" x2="17" y2="14.5"/><line x1="12" y1="4" x2="12" y2="20"/></svg>',
+      };
+      return icons[part] || icons['全部'];
+    }
+
+    function getMovementSvg(iconKey) {
+      const svgs = {
+        incline_press: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <path d="M12 18l6 16h12" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="17" cy="15" r="3.4" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <path d="M18 19l5 12h8l3 7" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M21 22l12-9" stroke="#1d4ed8" stroke-width="2.6" stroke-linecap="round"/>
+          <rect x="31" y="9" width="5" height="9" rx="1.5" transform="rotate(-35 33.5 13.5)" fill="#0f172a"/>
+          <path d="M27 24l11-8M34 15l4 1-1 4" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        seated_press: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <path d="M11 14v20h14" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="16" cy="13" r="3.4" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <path d="M16 17v13h10l4 8" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M17 22h16" stroke="#1d4ed8" stroke-width="2.6" stroke-linecap="round"/>
+          <rect x="32" y="17" width="4.5" height="10" rx="1.5" fill="#0f172a"/>
+          <path d="M26 16h12M35 13l3 3-3 3" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        decline_press: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <path d="M11 13v20h13" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="16" cy="12" r="3.4" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <path d="M16 16v13h10l3 8" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M18 20l14 9" stroke="#1d4ed8" stroke-width="2.6" stroke-linecap="round"/>
+          <rect x="31" y="25" width="5" height="9" rx="1.5" transform="rotate(32 33.5 29.5)" fill="#0f172a"/>
+          <path d="M26 18l11 7M36 21l1 4-4 1" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        chest_fly: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <circle cx="24" cy="11" r="4" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <path d="M17 36V22c0-3 3-5 7-5s7 2 7 5v14" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+          <path d="M9 21c2 6 6 9 11 9M39 21c-2 6-6 9-11 9" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="9" cy="20" r="2.8" fill="#0f172a"/><circle cx="39" cy="20" r="2.8" fill="#0f172a"/>
+          <path d="M12 16l6 4-1-4M36 16l-6 4 1-4" stroke="#f97316" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        reverse_fly: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <circle cx="24" cy="11" r="4" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <path d="M17 36V22c0-3 3-5 7-5s7 2 7 5v14" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+          <path d="M19 25H9M29 25h10" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M16 18l-8 3 3 4M32 18l8 3-3 4" stroke="#f97316" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        cable_fly: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <line x1="6" y1="36" x2="13" y2="23" stroke="#64748b" stroke-width="1.8" stroke-dasharray="2 2"/>
+          <line x1="42" y1="36" x2="35" y2="23" stroke="#64748b" stroke-width="1.8" stroke-dasharray="2 2"/>
+          <circle cx="6" cy="37" r="2.5" fill="#0f172a"/><circle cx="42" cy="37" r="2.5" fill="#0f172a"/>
+          <circle cx="24" cy="12" r="3.8" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <rect x="19" y="18" width="10" height="19" rx="3" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+          <path d="M19 22l-8 1M29 22l8 1" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M10 17l-2 5 4 1M38 17l2 5-4 1" stroke="#f97316" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        lat_pulldown: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <line x1="24" y1="4" x2="24" y2="11" stroke="#64748b" stroke-width="2"/>
+          <path d="M8 13h32" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="24" cy="25" r="4" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <path d="M16 40v-6c0-2.5 3.5-4 8-4s8 1.5 8 4v6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+          <path d="M12 13l5 12M36 13l-5 12" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M24 16v6M21 19l3 3 3-3" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        row: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <line x1="6" y1="38" x2="42" y2="38" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="27" cy="14" r="3.8" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <path d="M25 19l2 12H16" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="8" y1="24" x2="23" y2="24" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+          <rect x="6" y="19" width="4" height="10" rx="1.5" fill="#0f172a"/>
+          <path d="M19 18h8M24 15l3 3-3 3" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        shoulder_press: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <circle cx="24" cy="21" r="4" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <path d="M16 40v-9c0-3 3.5-4.5 8-4.5s8 1.5 8 4.5v9" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+          <path d="M12 14v12M36 14v12" stroke="#2563eb" stroke-width="2.3" stroke-linecap="round"/>
+          <rect x="7" y="10" width="10" height="4.5" rx="2" fill="#0f172a"/>
+          <rect x="31" y="10" width="10" height="4.5" rx="2" fill="#0f172a"/>
+          <path d="M24 14V6M21 9l3-3 3 3" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        leg_ext: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <path d="M11 16v18h14" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="15" cy="12" r="3.5" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <path d="M15 17v13h15l9-4" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="38" cy="28" r="3.2" fill="#0f172a"/>
+          <path d="M31 35c5-1 8-4 9-8M37 28l3-2 1 3" stroke="#f97316" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        leg_curl: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <path d="M11 15v19h16" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="15" cy="11" r="3.5" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <path d="M15 16v13h15l-4 10" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="28" cy="36" r="3.2" fill="#0f172a"/>
+          <path d="M38 30c-1 5-4 8-8 8M33 36l-3 2 2 2" stroke="#f97316" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        hip_thrust: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <rect x="6" y="30" width="9" height="10" rx="2" fill="#cbd5e1"/>
+          <path d="M11 30l12-7 13 10 3 7" stroke="#2563eb" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="23" cy="23" r="5" fill="#0f172a"/><circle cx="23" cy="23" r="1.8" fill="#60a5fa"/>
+          <path d="M23 15V8M20 11l3-3 3 3" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        bicep_curl: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <circle cx="21" cy="12" r="3.8" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <path d="M17 18v19" stroke="#2563eb" stroke-width="4" stroke-linecap="round"/>
+          <path d="M19 26h9l5-9" stroke="#1d4ed8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="34" cy="15" r="3.5" fill="#0f172a"/>
+          <path d="M36 27c2-4 2-7 0-10" stroke="#f97316" stroke-width="2" stroke-linecap="round"/>
+        </svg>`,
+        tricep_pushdown: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <line x1="24" y1="4" x2="24" y2="18" stroke="#64748b" stroke-width="2" stroke-dasharray="2 2"/>
+          <path d="M16 19h16" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="13" cy="12" r="3.5" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <path d="M13 17v19M13 24l11-4v14" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M33 20v12M30 29l3 3 3-3" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+        abs: `<svg viewBox="0 0 48 48" class="w-10 h-10" fill="none">
+          <line x1="8" y1="9" x2="40" y2="9" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+          <path d="M16 9l4 9M32 9l-4 9" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="24" cy="17" r="3.5" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.8"/>
+          <path d="M24 21v9l8 1M24 30l-8 1" stroke="#2563eb" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M24 39v-6M21 36l3-3 3 3" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+      };
+      return svgs[iconKey] || svgs.seated_press;
+    }
+
+    function guessIconKey(name, part) {
+      const n = name || '';
+      if (n.includes('上斜') && n.includes('推')) return 'incline_press';
+      if (n.includes('下斜') && n.includes('推')) return 'decline_press';
+      if (n.includes('平推') || n.includes('卧推')) return 'seated_press';
+      if (n.includes('反') && n.includes('蝴蝶')) return 'reverse_fly';
+      if (n.includes('蝴蝶') || n.includes('夹胸')) return 'chest_fly';
+      if (n.includes('绳索') && n.includes('飞鸟')) return 'cable_fly';
+      if (n.includes('飞鸟')) return 'cable_fly';
+      if (n.includes('推肩')) return 'shoulder_press';
+      if (n.includes('下拉')) return 'lat_pulldown';
+      if (n.includes('划船') || n.includes('剪刀')) return 'row';
+      if (n.includes('下压') || n.includes('颈后')) return 'tricep_pushdown';
+      if (n.includes('弯举')) return 'bicep_curl';
+      if (n.includes('腿屈伸')) return 'leg_ext';
+      if (n.includes('腿弯举')) return 'leg_curl';
+      if (n.includes('臀桥')) return 'hip_thrust';
+      if (part === '腹') return 'abs';
+      if (part === '胸') return 'seated_press';
+      if (part === '背') return 'row';
+      if (part === '肩') return 'shoulder_press';
+      if (part === '手臂') return 'bicep_curl';
+      return 'leg_ext';
+    }
+
+    function renderExerciseVisual(ex, brandName) {
+      const bp = ex?.brands?.find(b => b.name === brandName) || ex?.brands?.[0];
+      if (bp && bp.customImage) {
+        return `<img src="${bp.customImage}" alt="${ex.name}" class="w-full h-full object-cover" />`;
+      }
+      return getMovementSvg(ex?.icon || guessIconKey(ex?.name, ex?.part));
+    }
+
+    function createDefaultData() {
+      return {
+        exercises: [
+          {
+            id: 'ex_incline_press', name: '器械上斜推胸', part: '胸', icon: 'incline_press',
+            brands: [
+              { name: 'Nautilus', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 50, lastReps: 10, lastSets: 3, customImage: null },
+              { name: 'Hammer', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 50, lastReps: 12, lastSets: 4, customImage: null },
+              { name: 'Vita', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 60, lastReps: 10, lastSets: 4, customImage: null },
+            ],
+          },
+          {
+            id: 'ex_flat_press', name: '器械坐姿平推', part: '胸', icon: 'seated_press',
+            brands: [
+              { name: 'Nautilus', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 70, lastReps: 12, lastSets: 4, customImage: null },
+              { name: 'Hammer', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 60, lastReps: 12, lastSets: 4, customImage: null },
+              { name: 'Vita', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 60, lastReps: 12, lastSets: 4, customImage: null },
+            ],
+          },
+          {
+            id: 'ex_decline_press', name: '器械下斜推胸', part: '胸', icon: 'decline_press',
+            brands: [
+              { name: 'Nautilus', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 50, lastReps: 10, lastSets: 4, customImage: null },
+              { name: 'Vita', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 60, lastReps: 12, lastSets: 4, customImage: null },
+            ],
+          },
+          {
+            id: 'ex_chest_fly', name: '蝴蝶机夹胸', part: '胸', icon: 'chest_fly',
+            brands: [{ name: '通用器械', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 45, lastReps: 10, lastSets: 4, customImage: null }],
+          },
+          {
+            id: 'ex_reverse_fly', name: '反向蝴蝶机', part: '肩', icon: 'reverse_fly',
+            brands: [
+              { name: 'DHZ', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 36, lastReps: 10, lastSets: 4, customImage: null },
+              { name: 'Hammer', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 50, lastReps: 12, lastSets: 4, customImage: null },
+            ],
+          },
+          {
+            id: 'ex_cable_fly', name: '绳索飞鸟', part: '肩', icon: 'cable_fly',
+            brands: [
+              { name: 'DHZ', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 2.5, lastReps: 12, lastSets: 3, customImage: null },
+              { name: 'Mmart', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 10, lastReps: 10, lastSets: 5, customImage: null },
+            ],
+          },
+          {
+            id: 'ex_shoulder_press', name: '器械/史密斯推肩', part: '肩', icon: 'shoulder_press',
+            brands: [
+              { name: '史密斯', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 40, lastReps: 10, lastSets: 4, customImage: null },
+              { name: 'Nautilus', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 60, lastReps: 12, lastSets: 4, customImage: null },
+              { name: 'Hammer', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 10, lastReps: 10, lastSets: 3, customImage: null },
+            ],
+          },
+          {
+            id: 'ex_lat_pulldown', name: '高位下拉', part: '背', icon: 'lat_pulldown',
+            brands: [
+              { name: 'DHZ', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 44, lastReps: 10, lastSets: 3, customImage: null },
+              { name: 'Nautilus', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 60, lastReps: 10, lastSets: 4, customImage: null },
+            ],
+          },
+          {
+            id: 'ex_row', name: '坐姿划船', part: '背', icon: 'row',
+            brands: [
+              { name: 'Hammer', unit: 'kg', unilateral: true, baseWeight: 0, lastWeight: 40, lastReps: 10, lastSets: 4, customImage: null },
+              { name: 'DHZ', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 32, lastReps: 10, lastSets: 3, customImage: null },
+            ],
+          },
+          {
+            id: 'ex_tricep_pushdown', name: '绳索下压 / 臂屈伸', part: '手臂', icon: 'tricep_pushdown',
+            brands: [
+              { name: 'Mmart', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 35, lastReps: 15, lastSets: 4, customImage: null },
+              { name: 'DHZ', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 5, lastReps: 12, lastSets: 3, customImage: null },
+            ],
+          },
+          {
+            id: 'ex_bicep_curl', name: '坐姿哑铃弯举', part: '手臂', icon: 'bicep_curl',
+            brands: [{ name: '自由重量', unit: 'kg', unilateral: true, baseWeight: 0, lastWeight: 5, lastReps: 12, lastSets: 3, customImage: null }],
+          },
+          {
+            id: 'ex_leg_ext', name: '坐姿腿屈伸', part: '腿', icon: 'leg_ext',
+            brands: [{ name: '通用器械', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 75, lastReps: 15, lastSets: 4, customImage: null }],
+          },
+          {
+            id: 'ex_leg_curl', name: '坐姿腿弯举', part: '腿', icon: 'leg_curl',
+            brands: [{ name: '通用器械', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 60, lastReps: 12, lastSets: 4, customImage: null }],
+          },
+          {
+            id: 'ex_hip_thrust', name: '臀桥', part: '腿', icon: 'hip_thrust',
+            brands: [{ name: '通用器械', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 70, lastReps: 12, lastSets: 4, customImage: null }],
+          },
+          {
+            id: 'ex_abs', name: '悬垂举腿 / 磕头', part: '腹', icon: 'abs',
+            brands: [{ name: '通用器械', unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 70, lastReps: 12, lastSets: 4, customImage: null }],
+          },
+        ],
+        sessions: [
+          {
+            id: 's_1229', date: '2026-12-29', parts: ['肩', '手臂'], note: '来自备份 12·29（DHZ）',
+            items: [
+              { id: 'i_1', exId: 'ex_reverse_fly', brandName: 'DHZ', sets: [
+                { type: '1', weight: 36, unit: 'kg', unilateral: false, baseWeight: 0, reps: 10, rpe: '适中', done: true },
+                { type: '2', weight: 36, unit: 'kg', unilateral: false, baseWeight: 0, reps: 10, rpe: '适中', done: true },
+                { type: '3', weight: 36, unit: 'kg', unilateral: false, baseWeight: 0, reps: 10, rpe: '适中', done: true },
+                { type: '4', weight: 36, unit: 'kg', unilateral: false, baseWeight: 0, reps: 10, rpe: '力竭', done: true },
+              ]},
+              { id: 'i_2', exId: 'ex_cable_fly', brandName: 'DHZ', sets: [
+                { type: '1', weight: 2.5, unit: 'kg', unilateral: false, baseWeight: 0, reps: 12, rpe: '适中', done: true },
+                { type: '2', weight: 2.5, unit: 'kg', unilateral: false, baseWeight: 0, reps: 12, rpe: '适中', done: true },
+                { type: '3', weight: 2.5, unit: 'kg', unilateral: false, baseWeight: 0, reps: 12, rpe: '适中', done: true },
+              ]},
+            ],
+          },
+          {
+            id: 's_1227', date: '2026-12-27', parts: ['胸', '腹'], note: '来自备份 12·27（Nautilus）',
+            items: [
+              { id: 'i_21', exId: 'ex_incline_press', brandName: 'Nautilus', sets: [
+                { type: '1', weight: 50, unit: 'kg', unilateral: false, baseWeight: 0, reps: 10, rpe: '适中', done: true },
+                { type: '2', weight: 50, unit: 'kg', unilateral: false, baseWeight: 0, reps: 10, rpe: '适中', done: true },
+                { type: '3', weight: 50, unit: 'kg', unilateral: false, baseWeight: 0, reps: 10, rpe: '力竭', done: true },
+              ]},
+            ],
+          },
+          {
+            id: 's_1224', date: '2026-12-24', parts: ['胸', '腹'], note: '来自备份 12·24（Vita）',
+            items: [
+              { id: 'i_31', exId: 'ex_incline_press', brandName: 'Vita', sets: [
+                { type: '1', weight: 60, unit: 'kg', unilateral: false, baseWeight: 0, reps: 10, rpe: '适中', done: true },
+                { type: '2', weight: 60, unit: 'kg', unilateral: false, baseWeight: 0, reps: 10, rpe: '适中', done: true },
+                { type: '3', weight: 50, unit: 'kg', unilateral: false, baseWeight: 0, reps: 10, rpe: '适中', done: true },
+              ]},
+            ],
+          },
+          {
+            id: 's_1217', date: '2026-12-17', parts: ['胸', '腹'], note: '来自备份 12·17（Hammer）',
+            items: [
+              { id: 'i_41', exId: 'ex_incline_press', brandName: 'Hammer', sets: [
+                { type: '1', weight: 40, unit: 'kg', unilateral: false, baseWeight: 0, reps: 12, rpe: '适中', done: true },
+                { type: '2', weight: 40, unit: 'kg', unilateral: false, baseWeight: 0, reps: 12, rpe: '适中', done: true },
+                { type: '3', weight: 40, unit: 'kg', unilateral: false, baseWeight: 0, reps: 12, rpe: '适中', done: true },
+              ]},
+            ],
+          },
+        ],
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.exercises) && Array.isArray(parsed.sessions)) return parsed;
+        }
+      } catch (e) { console.warn('Load failed:', e); }
+      return createDefaultData();
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      catch (e) { showToast('本地存储空间不足，图片可能过大'); }
+      updateGlobalStats();
+    }
+
+    let state = loadState();
+    let currentView = 'workout';
+    let activeSessionId = state.sessions[0]?.id || null;
+    let modalPartFilter = '全部';
+    let libraryPartFilter = '全部';
+    let selectedModalExId = null;
+    let selectedModalBrand = null;
+    let cfgUnit = 'kg';
+    let cfgUnilateral = false;
+    let trendExId = 'ex_incline_press';
+    let trendBrandFilter = 'ALL';
+    let editingBrandImage = null;
+    let planRole = 'student';
+    let restTimerInterval = null;
+    let restTimerTotal = 90;
+    let restTimerRemaining = 90;
+    let restTimerPaused = false;
+
+    function getExercise(id) { return state.exercises.find(e => e.id === id); }
+    function getSession(id) { return state.sessions.find(s => s.id === id); }
+
+    function updateGlobalStats() {
+      let totalSets = 0, totalVol = 0;
+      state.sessions.forEach(s => {
+        s.items.forEach(it => {
+          it.sets.forEach(st => {
+            if (st.done && st.type !== 'W') {
+              totalSets++;
+              totalVol += calcSetVolumeKg(st);
+            }
+          });
+        });
+      });
+      document.getElementById('statDays').innerHTML = `${state.sessions.length} <span class="text-xs font-medium text-slate-400">天</span>`;
+      document.getElementById('statSets').innerHTML = `${totalSets} <span class="text-xs font-medium text-slate-400">组</span>`;
+      document.getElementById('statVolume').innerHTML = `${Math.round(totalVol).toLocaleString()} <span class="text-xs font-medium text-slate-400">kg</span>`;
+    }
+
+    // ==================== 左上角账号菜单 ====================
+    function toggleAccountMenu(e) {
+      e.stopPropagation();
+      const menu = document.getElementById('accountMenu');
+      const roleText = document.getElementById('accountMenuRoleText');
+      if (roleText) roleText.textContent = `当前视角：${planRole === 'coach' ? '教练端' : '学员端'}`;
+      menu.classList.toggle('hidden');
+    }
+
+    function openAccountModal() {
+      document.getElementById('accountMenu')?.classList.add('hidden');
+      const badge = document.getElementById('accountModalRoleBadge');
+      if (badge) badge.textContent = `当前身份：${planRole === 'coach' ? '教练端' : '学员端'}（预览演示）`;
+      document.getElementById('accountModal').classList.remove('hidden');
+    }
+
+    function enterPlanRoleFromMenu(role) {
+      document.getElementById('accountMenu')?.classList.add('hidden');
+      setPlanRole(role);
+      switchView('plans');
+    }
+
+    document.addEventListener('click', () => {
+      document.getElementById('accountMenu')?.classList.add('hidden');
+    });
+
+    function switchView(view) {
+      currentView = view;
+      ['workout', 'trends', 'library', 'plans'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+      });
+      document.querySelectorAll('.view-tab').forEach(btn => {
+        const active = btn.dataset.tab === view;
+        btn.className = active
+          ? 'view-tab flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-sm'
+          : 'view-tab flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition text-slate-500 hover:text-slate-800';
+      });
+      updateGlobalStats();
+      if (view === 'workout') renderWorkoutView();
+      if (view === 'trends') renderTrendsView();
+      if (view === 'library') renderLibraryView();
+      if (view === 'plans') renderPlansView();
+    }
+
+    // ==================== 视图 1：训练记录 ====================
+    function renderWorkoutView() {
+      const tabsEl = document.getElementById('sessionTabs');
+      tabsEl.innerHTML = state.sessions.map(s => {
+        const active = s.id === activeSessionId;
+        return `
+          <button onclick="selectSession('${s.id}')" class="shrink-0 px-3.5 py-2 rounded-xl border text-left transition ${active ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200/80 hover:border-slate-300'}">
+            <div class="text-xs font-extrabold leading-tight">${formatShortDate(s.date)}</div>
+            <div class="text-[10px] mt-0.5 ${active ? 'text-slate-300' : 'text-slate-400'}">${(s.parts || []).join('·') || '综合'}</div>
+          </button>`;
+      }).join('');
+
+      const headerEl = document.getElementById('activeSessionHeader');
+      const listEl = document.getElementById('exerciseCardList');
+      const session = getSession(activeSessionId);
+      if (!session) {
+        headerEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-2">暂无训练日，请点击右上角「新训练日」</div>`;
+        listEl.innerHTML = '';
+        return;
+      }
+
+      let daySets = 0, dayVol = 0;
+      session.items.forEach(it => it.sets.forEach(st => { if (st.done && st.type !== 'W') { daySets++; dayVol += calcSetVolumeKg(st); } }));
+
+      headerEl.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-base font-extrabold text-slate-900">${session.date}</span>
+              ${(session.parts || []).map(p => `<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">${p}</span>`).join('')}
+            </div>
+            ${session.note ? `<p class="text-[11px] text-slate-500 mt-1">${session.note}</p>` : ''}
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-xs font-extrabold text-emerald-600">${Math.round(dayVol).toLocaleString()} kg</div>
+            <div class="text-[10px] text-slate-400">${daySets} 正式组</div>
+          </div>
+        </div>`;
+
+      if (!session.items.length) {
+        listEl.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-200/70">本日还没有添加动作，点击下方按钮开始吧</div>`;
+        return;
+      }
+
+      listEl.innerHTML = session.items.map(it => {
+        const ex = getExercise(it.exId);
+        if (!ex) return '';
+        let workingIdx = 0;
+        const setsHtml = it.sets.map((st, si) => {
+          const isWarmup = st.type === 'W';
+          const isFail = st.type === 'F';
+          const badge = isWarmup ? 'W' : isFail ? 'F' : ++workingIdx;
+          const badgeCls = isWarmup ? 'bg-amber-100 text-amber-700' : isFail ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700';
+          const eff = calcEffectiveWeightKg(st.weight, st.unit, st.unilateral, st.baseWeight);
+          return `
+            <div class="flex items-center gap-1.5 py-1.5 border-b border-slate-100 last:border-b-0 ${st.done ? 'bg-emerald-50/35' : ''} rounded-lg px-1">
+              <button onclick="cycleSetType('${it.id}', ${si})" title="点击切换 W热身 / 正式组 / F力竭" class="w-6 h-6 rounded-md text-[11px] font-extrabold shrink-0 ${badgeCls}">${badge}</button>
+              <input type="number" step="0.5" value="${st.weight}" onchange="updateSetField('${it.id}', ${si}, 'weight', this.value)" class="w-14 px-1.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-bold text-center" />
+              <button onclick="toggleSetUnit('${it.id}', ${si})" class="px-1.5 py-1 rounded-md bg-slate-100 text-[10px] font-bold text-slate-600 shrink-0">${st.unit}</button>
+              <button onclick="toggleSetUnilateral('${it.id}', ${si})" class="px-1.5 py-1 rounded-md text-[10px] font-bold shrink-0 ${st.unilateral ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500'}">${st.unilateral ? '×2' : '总'}</button>
+              <span class="text-[10px] text-slate-400">×</span>
+              <input type="number" value="${st.reps}" onchange="updateSetField('${it.id}', ${si}, 'reps', this.value)" class="w-11 px-1 py-1 rounded-lg border border-slate-200 bg-white text-xs font-bold text-center" />
+              <span class="hidden sm:inline text-[10px] text-slate-400 ml-auto tabular-nums">${eff}kg</span>
+              <button onclick="cycleSetRpe('${it.id}', ${si})" class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold ml-auto sm:ml-1 ${st.rpe === '力竭' ? 'bg-rose-50 text-rose-600' : st.rpe === '轻松' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}">${st.rpe || '适中'}</button>
+              <button onclick="toggleSetDone('${it.id}', ${si})" class="w-6 h-6 rounded-md border flex items-center justify-center shrink-0 transition ${st.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-slate-300 text-transparent'}">✓</button>
+              <button onclick="removeSet('${it.id}', ${si})" class="text-slate-300 hover:text-rose-500 text-xs px-0.5">✕</button>
+            </div>`;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/70 shadow-soft space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-center shrink-0 overflow-hidden">${renderExerciseVisual(ex, it.brandName)}</div>
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold text-slate-900 truncate">${ex.name}</div>
+                  <div class="flex items-center gap-1.5 mt-0.5">
+                    <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">${it.brandName}</span>
+                    <span class="text-[10px] text-slate-400">${ex.part}</span>
+                  </div>
+                </div>
+              </div>
+              <button onclick="removeExerciseItem('${it.id}')" class="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 text-xs">删除</button>
+            </div>
+            <div class="space-y-1">${setsHtml}</div>
+            <button onclick="addSetToItem('${it.id}')" class="w-full py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold transition">＋ 加一组</button>
+          </div>`;
+      }).join('');
+    }
+
+    function selectSession(id) { activeSessionId = id; renderWorkoutView(); }
+    function findItem(itemId) { return getSession(activeSessionId)?.items.find(i => i.id === itemId); }
+    function cycleSetType(itemId, si) {
+      const st = findItem(itemId)?.sets[si]; if (!st) return;
+      st.type = st.type === 'W' ? '1' : st.type === 'F' ? 'W' : 'F';
+      saveState(); renderWorkoutView();
+    }
+    function updateSetField(itemId, si, field, val) {
+      const st = findItem(itemId)?.sets[si]; if (!st) return;
+      st[field] = parseFloat(val) || 0;
+      saveState(); renderWorkoutView();
+    }
+    function toggleSetUnit(itemId, si) {
+      const st = findItem(itemId)?.sets[si]; if (!st) return;
+      st.unit = st.unit === 'kg' ? 'lbs' : 'kg';
+      saveState(); renderWorkoutView();
+    }
+    function toggleSetUnilateral(itemId, si) {
+      const st = findItem(itemId)?.sets[si]; if (!st) return;
+      st.unilateral = !st.unilateral;
+      saveState(); renderWorkoutView();
+    }
+    function cycleSetRpe(itemId, si) {
+      const st = findItem(itemId)?.sets[si]; if (!st) return;
+      const order = ['轻松', '适中', '力竭'];
+      st.rpe = order[(order.indexOf(st.rpe || '适中') + 1) % order.length];
+      saveState(); renderWorkoutView();
+    }
+    function toggleSetDone(itemId, si) {
+      const st = findItem(itemId)?.sets[si]; if (!st) return;
+      st.done = !st.done;
+      saveState(); renderWorkoutView();
+      if (st.done) startRestTimer(restTimerTotal);
+    }
+    function addSetToItem(itemId) {
+      const it = findItem(itemId); if (!it) return;
+      const last = it.sets[it.sets.length - 1] || { type: '1', weight: 20, unit: 'kg', unilateral: false, baseWeight: 0, reps: 10, rpe: '适中' };
+      it.sets.push({ ...last, type: '1', done: false });
+      saveState(); renderWorkoutView();
+    }
+    function removeSet(itemId, si) {
+      const it = findItem(itemId); if (!it) return;
+      it.sets.splice(si, 1);
+      saveState(); renderWorkoutView();
+    }
+    function removeExerciseItem(itemId) {
+      const s = getSession(activeSessionId); if (!s) return;
+      s.items = s.items.filter(i => i.id !== itemId);
+      saveState(); renderWorkoutView();
+    }
+
+    // ==================== 组间休息计时器 ====================
+    function startRestTimer(sec) {
+      restTimerTotal = sec; restTimerRemaining = sec; restTimerPaused = false;
+      document.getElementById('restTimerBar').classList.remove('hidden');
+      document.getElementById('timerPauseBtn').textContent = '暂停';
+      updateTimerUI();
+      clearInterval(restTimerInterval);
+      restTimerInterval = setInterval(() => {
+        if (restTimerPaused) return;
+        restTimerRemaining--;
+        if (restTimerRemaining <= 0) {
+          clearInterval(restTimerInterval);
+          showToast('组间休息结束，开始下一组！');
+          closeRestTimer();
+          return;
+        }
+        updateTimerUI();
+      }, 1000);
+    }
+    function updateTimerUI() {
+      const m = String(Math.floor(restTimerRemaining / 60)).padStart(2, '0');
+      const s = String(restTimerRemaining % 60).padStart(2, '0');
+      document.getElementById('timerDisplay').textContent = `${m}:${s}`;
+      document.getElementById('timerProgress').style.width = `${Math.max(0, (restTimerRemaining / restTimerTotal) * 100)}%`;
+    }
+    function setTimerDuration(sec) { startRestTimer(sec); }
+    function addTimerSeconds(s) { restTimerTotal += s; restTimerRemaining += s; updateTimerUI(); }
+    function toggleTimerPause() {
+      restTimerPaused = !restTimerPaused;
+      document.getElementById('timerPauseBtn').textContent = restTimerPaused ? '继续' : '暂停';
+    }
+    function closeRestTimer() { clearInterval(restTimerInterval); document.getElementById('restTimerBar').classList.add('hidden'); }
+
+    // ==================== 添加动作弹窗 ====================
+    function openAddExerciseModal() {
+      selectedModalExId = null; selectedModalBrand = null;
+      document.getElementById('modalConfigPanel').classList.add('hidden');
+      document.getElementById('confirmAddExBtn').disabled = true;
+      renderModalPartFilter();
+      renderModalExerciseGrid();
+      document.getElementById('addExerciseModal').classList.remove('hidden');
+    }
+    function renderModalPartFilter() {
+      document.getElementById('modalPartFilter').innerHTML = ['全部', ...BODY_PARTS].map(p => {
+        const active = modalPartFilter === p;
+        return `<button onclick="modalPartFilter='${p}';renderModalPartFilter();renderModalExerciseGrid()" class="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition ${active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}">${getPartIcon(p)}${p}</button>`;
+      }).join('');
+    }
+    function renderModalExerciseGrid() {
+      const list = modalPartFilter === '全部' ? state.exercises : state.exercises.filter(e => e.part === modalPartFilter);
+      document.getElementById('modalExerciseGrid').innerHTML = list.map(ex => {
+        const active = selectedModalExId === ex.id;
+        return `
+          <button onclick="selectModalExercise('${ex.id}')" class="flex flex-col items-center p-2.5 rounded-2xl border text-center transition ${active ? 'border-blue-500 bg-blue-50/70 ring-2 ring-blue-200' : 'border-slate-200/80 bg-white hover:border-slate-300'}">
+            <div class="w-11 h-11 rounded-xl bg-slate-50 flex items-center justify-center mb-1.5 overflow-hidden">${renderExerciseVisual(ex, ex.brands[0]?.name)}</div>
+            <div class="text-xs font-bold text-slate-900 leading-tight">${ex.name}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${ex.brands.length} 个品牌</div>
+          </button>`;
+      }).join('');
+    }
+    function selectModalExercise(exId) {
+      selectedModalExId = exId;
+      const ex = getExercise(exId);
+      selectedModalBrand = ex.brands[0]?.name || '通用器械';
+      renderModalExerciseGrid();
+      renderModalConfigPanel();
+    }
+    function selectModalBrand(bName) { selectedModalBrand = bName; renderModalConfigPanel(); }
+    function renderModalConfigPanel() {
+      const ex = getExercise(selectedModalExId); if (!ex) return;
+      const bp = ex.brands.find(b => b.name === selectedModalBrand) || ex.brands[0];
+      document.getElementById('modalConfigPanel').classList.remove('hidden');
+      document.getElementById('confirmAddExBtn').disabled = false;
+      document.getElementById('cfgIcon').innerHTML = renderExerciseVisual(ex, bp.name);
+      document.getElementById('cfgExName').textContent = ex.name;
+      document.getElementById('cfgExPart').textContent = `部位：${ex.part}`;
+      document.getElementById('cfgBrandPills').innerHTML = ex.brands.map(b => {
+        const active = b.name === selectedModalBrand;
+        return `<button type="button" onclick="selectModalBrand('${b.name}')" class="px-2.5 py-1 rounded-full text-xs font-bold border transition ${active ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-200'}">${b.name}</button>`;
+      }).join('');
+      document.getElementById('cfgLastHint').innerHTML = `<span>上次 (${bp.name})：<b>${bp.lastWeight || 0}${bp.unit}</b> × ${bp.lastReps || 10}次 × ${bp.lastSets || 4}组</span>`;
+      document.getElementById('cfgWeight').value = bp.lastWeight || 20;
+      document.getElementById('cfgSets').value = bp.lastSets || 4;
+      document.getElementById('cfgReps').value = bp.lastReps || 10;
+      document.getElementById('cfgBaseWeight').value = bp.baseWeight || 0;
+      cfgUnit = bp.unit || 'kg'; cfgUnilateral = !!bp.unilateral;
+      updateCfgToggleUI(); updateCfgPreview();
+    }
+    function setCfgUnit(u) { cfgUnit = u; updateCfgToggleUI(); updateCfgPreview(); }
+    function setCfgUnilateral(v) { cfgUnilateral = v; updateCfgToggleUI(); updateCfgPreview(); }
+    function updateCfgToggleUI() {
+      const on = 'px-2.5 py-1 rounded-lg text-xs font-bold transition bg-blue-600 text-white';
+      const off = 'px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-500';
+      document.getElementById('cfgUnitKg').className = cfgUnit === 'kg' ? on : off;
+      document.getElementById('cfgUnitLbs').className = cfgUnit === 'lbs' ? on : off;
+      document.getElementById('cfgModeTotal').className = !cfgUnilateral ? on : off;
+      document.getElementById('cfgModeUni').className = cfgUnilateral ? on : off;
+    }
+    function updateCfgPreview() {
+      const eff = calcEffectiveWeightKg(document.getElementById('cfgWeight').value, cfgUnit, cfgUnilateral, document.getElementById('cfgBaseWeight').value);
+      document.getElementById('cfgEffectivePreview').textContent = `折算有效重量：${eff} kg`;
+    }
+    function confirmAddExercise() {
+      const s = getSession(activeSessionId); const ex = getExercise(selectedModalExId);
+      if (!s || !ex) return;
+      const w = parseFloat(document.getElementById('cfgWeight').value) || 0;
+      const setsCount = parseInt(document.getElementById('cfgSets').value, 10) || 4;
+      const reps = parseInt(document.getElementById('cfgReps').value, 10) || 10;
+      const bw = parseFloat(document.getElementById('cfgBaseWeight').value) || 0;
+      s.items.push({
+        id: 'i_' + Date.now(), exId: ex.id, brandName: selectedModalBrand,
+        sets: Array.from({ length: setsCount }, () => ({ type: '1', weight: w, unit: cfgUnit, unilateral: cfgUnilateral, baseWeight: bw, reps, rpe: '适中', done: false })),
+      });
+      saveState(); closeModal('addExerciseModal'); renderWorkoutView(); showToast(`已添加「${ex.name} · ${selectedModalBrand}」`);
+    }
+
+    // ==================== 视图 2：品牌趋势分析 ====================
+    function renderTrendsView() {
+      const sel = document.getElementById('trendExerciseSelect');
+      sel.innerHTML = state.exercises.map(ex => `<option value="${ex.id}" ${ex.id === trendExId ? 'selected' : ''}>${ex.name}（${ex.part}）</option>`).join('');
+      const ex = getExercise(trendExId) || state.exercises[0];
+      if (!ex) return;
+      trendExId = ex.id;
+      const brands = ['ALL', ...new Set(ex.brands.map(b => b.name))];
+      document.getElementById('trendBrandPills').innerHTML = brands.map(b => {
+        const active = trendBrandFilter === b;
+        return `<button onclick="trendBrandFilter='${b}';renderTrendsView()" class="shrink-0 px-3 py-1 rounded-full text-xs font-bold border transition ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">${b === 'ALL' ? '全部品牌' : b}</button>`;
+      }).join('');
+
+      const points = [];
+      [...state.sessions].reverse().forEach(s => {
+        s.items.forEach(it => {
+          if (it.exId !== trendExId) return;
+          if (trendBrandFilter !== 'ALL' && it.brandName !== trendBrandFilter) return;
+          let vol = 0, maxW = 0;
+          it.sets.forEach(st => {
+            if (st.type === 'W') return;
+            vol += calcSetVolumeKg(st);
+            const eff = calcEffectiveWeightKg(st.weight, st.unit, st.unilateral, st.baseWeight);
+            if (eff > maxW) maxW = eff;
+          });
+          if (vol > 0) points.push({ date: formatShortDate(s.date), brand: it.brandName, vol: Math.round(vol), maxW });
+        });
+      });
+
+      const pr = points.reduce((m, p) => Math.max(m, p.maxW), 0);
+      const maxVol = points.reduce((m, p) => Math.max(m, p.vol), 0);
+      document.getElementById('trendSummaryCards').innerHTML = `
+        <div class="bg-slate-50 rounded-xl p-2.5 text-center"><div class="text-[10px] text-slate-500">训练次数</div><div class="text-sm font-extrabold text-slate-900">${points.length} 次</div></div>
+        <div class="bg-slate-50 rounded-xl p-2.5 text-center"><div class="text-[10px] text-slate-500">最高折算重</div><div class="text-sm font-extrabold text-blue-600">${pr} kg</div></div>
+        <div class="bg-slate-50 rounded-xl p-2.5 text-center"><div class="text-[10px] text-slate-500">单次最大容量</div><div class="text-sm font-extrabold text-emerald-600">${maxVol} kg</div></div>`;
+
+      renderLineChart('chartVolumeContainer', points, 'vol', '#10b981');
+      renderLineChart('chartMaxContainer', points, 'maxW', '#2563eb');
+      document.getElementById('trendHistoryList').innerHTML = points.length
+        ? [...points].reverse().map(p => `<div class="py-2 flex items-center justify-between text-xs"><div><b>${p.date}</b> <span class="text-blue-600 font-semibold">${p.brand}</span></div><div class="text-slate-600">最高 <b>${p.maxW}kg</b> ｜ 容量 <b>${p.vol}kg</b></div></div>`).join('')
+        : `<div class="py-6 text-center text-xs text-slate-400">当前筛选条件下暂无数据</div>`;
+    }
+    function onTrendExerciseChange() { trendExId = document.getElementById('trendExerciseSelect').value; trendBrandFilter = 'ALL'; renderTrendsView(); }
+    function renderLineChart(containerId, points, key, color) {
+      const el = document.getElementById(containerId);
+      if (!points.length) { el.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400">暂无数据</div>`; return; }
+      const w = 360, h = 140, pad = 24;
+      const vals = points.map(p => p[key]);
+      const min = Math.min(...vals), max = Math.max(...vals);
+      const range = max - min || 1;
+      const coords = points.map((p, i) => ({
+        x: pad + (points.length === 1 ? (w - pad * 2) / 2 : (i / (points.length - 1)) * (w - pad * 2)),
+        y: h - pad - ((p[key] - min) / range) * (h - pad * 2),
+        label: p.date, val: p[key],
+      }));
+      const path = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x},${c.y}`).join(' ');
+      el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" class="w-full h-full">
+        <path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        ${coords.map(c => `<circle cx="${c.x}" cy="${c.y}" r="4" fill="#fff" stroke="${color}" stroke-width="2.2"/><text x="${c.x}" y="${c.y - 8}" text-anchor="middle" font-size="9" font-weight="700" fill="#334155">${c.val}</text><text x="${c.x}" y="${h - 6}" text-anchor="middle" font-size="9" fill="#64748b">${c.label}</text>`).join('')}
+      </svg>`;
+    }
+
+    // ==================== 视图 3：动作库 & 图例管理 ====================
+    function renderLibraryView() {
+      document.getElementById('libraryPartFilter').innerHTML = ['全部', ...BODY_PARTS].map(p => {
+        const active = libraryPartFilter === p;
+        return `<button onclick="libraryPartFilter='${p}';renderLibraryView()" class="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition ${active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}">${getPartIcon(p)}${p}</button>`;
+      }).join('');
+      const list = libraryPartFilter === '全部' ? state.exercises : state.exercises.filter(e => e.part === libraryPartFilter);
+      document.getElementById('libraryList').innerHTML = list.map(ex => `
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-soft space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-center shrink-0 overflow-hidden">${renderExerciseVisual(ex, ex.brands[0]?.name)}</div>
+              <div><div class="text-sm font-extrabold text-slate-900">${ex.name}</div><div class="text-[11px] text-slate-400">部位：${ex.part} · ${ex.brands.length} 个品牌</div></div>
+            </div>
+            <button onclick="openBrandEditModal('${ex.id}', null)" class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold shrink-0">＋ 品牌</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${ex.brands.map(b => `<button onclick="openBrandEditModal('${ex.id}', '${b.name}')" class="px-2.5 py-1 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-xs font-semibold text-slate-700">${b.name} <span class="text-[10px] text-slate-400">${b.unit}${b.unilateral ? '·×2' : ''}</span></button>`).join('')}
+          </div>
+        </div>`).join('');
+    }
+
+    function openBrandEditModal(exId, brandName) {
+      const ex = getExercise(exId); if (!ex) return;
+      const bp = brandName ? ex.brands.find(b => b.name === brandName) : null;
+      document.getElementById('beExId').value = exId;
+      document.getElementById('beOldBrandName').value = brandName || '';
+      document.getElementById('brandEditTitle').textContent = bp ? `编辑 ${ex.name} · ${bp.name}` : `新增品牌 · ${ex.name}`;
+      document.getElementById('beBrandName').value = bp?.name || '';
+      document.getElementById('beUnit').value = bp?.unit || 'kg';
+      document.getElementById('beBaseWeight').value = bp?.baseWeight || 0;
+      document.getElementById('beUnilateral').checked = !!bp?.unilateral;
+      editingBrandImage = bp?.customImage || null;
+      updateBrandImgPreview();
+      document.getElementById('brandEditModal').classList.remove('hidden');
+    }
+    function updateBrandImgPreview() {
+      const ex = getExercise(document.getElementById('beExId').value);
+      document.getElementById('beImgPreview').innerHTML = editingBrandImage
+        ? `<img src="${editingBrandImage}" class="w-full h-full object-cover" />`
+        : getMovementSvg(ex?.icon || 'seated_press');
+    }
+    function handleBrandImageUpload(e) {
+      const file = e.target.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => { editingBrandImage = ev.target.result; updateBrandImgPreview(); };
+      reader.readAsDataURL(file);
+    }
+    function clearBrandImage() { editingBrandImage = null; updateBrandImgPreview(); }
+    function saveBrandProfile() {
+      const ex = getExercise(document.getElementById('beExId').value); if (!ex) return;
+      const oldName = document.getElementById('beOldBrandName').value;
+      const newName = document.getElementById('beBrandName').value.trim();
+      if (!newName) { showToast('请输入品牌名称'); return; }
+      const data = {
+        name: newName,
+        unit: document.getElementById('beUnit').value,
+        baseWeight: parseFloat(document.getElementById('beBaseWeight').value) || 0,
+        unilateral: document.getElementById('beUnilateral').checked,
+        customImage: editingBrandImage,
+      };
+      if (oldName) {
+        const bp = ex.brands.find(b => b.name === oldName);
+        if (bp) Object.assign(bp, data);
+      } else {
+        ex.brands.push({ ...data, lastWeight: 20, lastReps: 10, lastSets: 4 });
+      }
+      saveState(); closeModal('brandEditModal'); renderLibraryView(); showToast('品牌配置已保存');
+    }
+
+    function openNewExerciseModal() {
+      document.getElementById('nePart').innerHTML = BODY_PARTS.map(p => `<option value="${p}">${p}</option>`).join('');
+      document.getElementById('neName').value = '';
+      document.getElementById('newExerciseModal').classList.remove('hidden');
+    }
+    function saveNewExercise() {
+      const name = document.getElementById('neName').value.trim();
+      const part = document.getElementById('nePart').value;
+      const brand = document.getElementById('neBrand').value.trim() || '自由重量';
+      if (!name) { showToast('请输入动作名称'); return; }
+      state.exercises.unshift({
+        id: 'ex_' + Date.now(), name, part, icon: guessIconKey(name, part),
+        brands: [{ name: brand, unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 20, lastReps: 10, lastSets: 4, customImage: null }],
+      });
+      saveState(); closeModal('newExerciseModal'); renderLibraryView(); showToast(`已新增「${name}」`);
+    }
+
+    // ==================== 新建训练日 & 导入导出 ====================
+    function openNewSessionModal() {
+      document.getElementById('newSessionDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('newSessionNote').value = '';
+      document.getElementById('newSessionParts').innerHTML = BODY_PARTS.map(p => `<label class="cursor-pointer"><input type="checkbox" value="${p}" class="hidden peer" /><span class="inline-block px-3 py-1 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600">${p}</span></label>`).join('');
+      document.getElementById('newSessionModal').classList.remove('hidden');
+    }
+    function createNewSession() {
+      const date = document.getElementById('newSessionDate').value || new Date().toISOString().slice(0, 10);
+      const parts = [...document.querySelectorAll('#newSessionParts input:checked')].map(el => el.value);
+      const note = document.getElementById('newSessionNote').value.trim();
+      const s = { id: 's_' + Date.now(), date, parts: parts.length ? parts : ['综合'], note, items: [] };
+      state.sessions.unshift(s);
+      activeSessionId = s.id;
+      saveState(); closeModal('newSessionModal'); switchView('workout'); showToast('已创建新训练日');
+    }
+
+    function exportDataJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `MyTraining_upgraded_${new Date().toISOString().slice(0,10)}.json`; a.click();
+      URL.revokeObjectURL(url); showToast('已导出 JSON');
+    }
+
+    function handleImportBackup(e) {
+      const file = e.target.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const raw = JSON.parse(ev.target.result);
+          if (Array.isArray(raw)) {
+            const newSessions = [];
+            raw.forEach(d => {
+              const items = (d.exercises || []).map(exRaw => {
+                const brand = exRaw.brand || (exRaw.name.match(/\(([^)]+)\)|\[([^\]]+)\]|\b(DHZ|hammer|nautilus|Mmart|Vita)\b/i)?.[0]?.replace(/[\(\)\[\]]/g, '') || '通用器械');
+                const cleanName = exRaw.name.replace(/\s*[\(\[]([^\)\]]+)[\)\]]\s*/g, '').replace(/\s*(DHZ|hammer|nautilus|Mmart|Vita)\s*/gi, '').trim() || exRaw.name;
+                let ex = state.exercises.find(e => e.name === cleanName);
+                if (!ex) {
+                  ex = { id: 'ex_imp_' + Math.random().toString(36).slice(2, 8), name: cleanName, part: exRaw.muscle || '胸', icon: guessIconKey(cleanName, exRaw.muscle), brands: [] };
+                  state.exercises.push(ex);
+                }
+                if (!ex.brands.find(b => b.name.toLowerCase() === brand.toLowerCase())) {
+                  ex.brands.push({ name: brand, unit: 'kg', unilateral: !!exRaw.bilateral, baseWeight: 0, lastWeight: exRaw.sets?.[0]?.weight || 0, lastReps: exRaw.sets?.[0]?.reps || 10, lastSets: exRaw.sets?.length || 4, customImage: null });
+                }
+                return {
+                  id: exRaw.id || ('i_' + Math.random().toString(36).slice(2, 8)), exId: ex.id, brandName: brand,
+                  sets: (exRaw.sets || []).map(st => ({ type: '1', weight: st.weight || 0, unit: 'kg', unilateral: !!st.bilateral, baseWeight: 0, reps: st.reps || 10, rpe: '适中', done: st.done !== false })),
+                };
+              });
+              newSessions.push({ id: d.id || ('s_' + Math.random().toString(36).slice(2, 8)), date: d.dateISO || d.date || '未知日期', parts: (d.focus || '').split('&').filter(Boolean), note: '来自原始备份', items });
+            });
+            state.sessions = newSessions;
+            activeSessionId = newSessions[0]?.id || null;
+            saveState(); switchView('workout'); showToast(`成功导入 ${newSessions.length} 天完整训练记录！`);
+          } else if (raw.exercises && raw.sessions) {
+            state = raw; activeSessionId = state.sessions[0]?.id || null;
+            saveState(); switchView('workout'); showToast('已恢复新版备份');
+          }
+        } catch (err) { showToast('备份文件解析失败'); }
+      };
+      reader.readAsText(file); e.target.value = '';
+    }
+
+    function openResetConfirm() { document.getElementById('resetConfirmModal').classList.remove('hidden'); }
+    function openSettingsModal() { document.getElementById('settingsModal').classList.remove('hidden'); }
+    function confirmResetDemoData() {
+      state = createDefaultData(); activeSessionId = state.sessions[0].id;
+      saveState(); closeModal('resetConfirmModal'); switchView('workout'); showToast('已恢复默认演示数据');
+    }
+
+    // ==================== 视图 4：云端训练计划 ====================
+    function ensureDefaultPlans() {
+      if (!state.plans) {
+        state.plans = [
+          {
+            id: 'p_1', title: '胸肩强化计划（第一周）', coach: '张教练', student: '学员 · 小林',
+            note: '推胸注意沉肩，每组控制离心 2 秒', assignedDate: '2026-12-29',
+            items: [
+              { exId: 'ex_incline_press', brandName: 'Nautilus', sets: 4, reps: 10, weight: 50 },
+              { exId: 'ex_flat_press', brandName: 'Hammer', sets: 4, reps: 12, weight: 60 },
+              { exId: 'ex_reverse_fly', brandName: 'DHZ', sets: 4, reps: 12, weight: 32 },
+            ],
+          },
+          {
+            id: 'p_2', title: '背部宽度 & 手臂泵感', coach: '张教练', student: '学员 · 小林',
+            note: '高位下拉顶峰停顿 1 秒', assignedDate: '2026-12-28',
+            items: [
+              { exId: 'ex_lat_pulldown', brandName: 'DHZ', sets: 4, reps: 10, weight: 44 },
+              { exId: 'ex_row', brandName: 'Hammer', sets: 4, reps: 10, weight: 40 },
+              { exId: 'ex_tricep_pushdown', brandName: 'Mmart', sets: 4, reps: 15, weight: 35 },
+            ],
+          },
+        ];
+      }
+    }
+
+    function setPlanRole(role) {
+      planRole = role;
+      const onCls = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-sm';
+      const offCls = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-500 hover:text-slate-800';
+      document.getElementById('roleStudentBtn').className = role === 'student' ? onCls : offCls;
+      document.getElementById('roleCoachBtn').className = role === 'coach' ? onCls : offCls;
+      document.getElementById('coachCreatePanel').classList.toggle('hidden', role !== 'coach');
+      renderPlansView();
+    }
+
+    function renderPlansView() {
+      ensureDefaultPlans();
+      const listEl = document.getElementById('plansList');
+      listEl.innerHTML = state.plans.length ? state.plans.map(plan => `
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-soft space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">${plan.title}</h3>
+              <div class="text-[11px] text-slate-500 mt-0.5">${plan.coach} → ${plan.student} · ${plan.assignedDate}</div>
+            </div>
+            ${planRole === 'coach'
+              ? `<button onclick="deleteCoachPlan('${plan.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold">撤回</button>`
+              : `<button onclick="startWorkoutFromPlan('${plan.id}')" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition shrink-0">开始跟练</button>`}
+          </div>
+          ${plan.note ? `<div class="px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-100 text-[11px] text-amber-800">教练嘱咐：${plan.note}</div>` : ''}
+          <div class="space-y-1.5">
+            ${plan.items.map(it => {
+              const ex = getExercise(it.exId) || state.exercises[0];
+              if (!ex) return '';
+              return `<div class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 border border-slate-100">
+                <div class="w-9 h-9 rounded-lg bg-white border border-slate-200/70 flex items-center justify-center shrink-0 overflow-hidden">${renderExerciseVisual(ex, it.brandName)}</div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-bold text-slate-800 truncate">${ex.name} <span class="text-blue-600 font-semibold">· ${it.brandName}</span></div>
+                  <div class="text-[10px] text-slate-500">${it.weight}kg × ${it.reps}次 × ${it.sets}组</div>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`).join('') : `<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-200/70">暂无分配的训练计划</div>`;
+    }
+
+    function createCoachPlan() {
+      ensureDefaultPlans();
+      const title = document.getElementById('cpTitle').value.trim();
+      if (!title) { showToast('请填写计划标题'); return; }
+      const student = document.getElementById('cpStudent').value.trim() || '学员 · 小林';
+      const note = document.getElementById('cpNote').value.trim();
+      state.plans.unshift({
+        id: 'p_' + Date.now(), title, coach: '张教练', student, note, assignedDate: new Date().toISOString().slice(0, 10),
+        items: state.exercises.slice(0, 3).map(ex => ({ exId: ex.id, brandName: ex.brands[0]?.name || '通用器械', sets: ex.brands[0]?.lastSets || 4, reps: ex.brands[0]?.lastReps || 10, weight: ex.brands[0]?.lastWeight || 20 })),
+      });
+      saveState();
+      document.getElementById('cpTitle').value = ''; document.getElementById('cpNote').value = '';
+      renderPlansView(); showToast(`已分配计划给「${student}」`);
+    }
+
+    function deleteCoachPlan(planId) {
+      ensureDefaultPlans();
+      state.plans = state.plans.filter(p => p.id !== planId);
+      saveState(); renderPlansView(); showToast('已撤回该训练计划');
+    }
+
+    function startWorkoutFromPlan(planId) {
+      ensureDefaultPlans();
+      const plan = state.plans.find(p => p.id === planId); if (!plan) return;
+      const parts = [...new Set(plan.items.map(it => getExercise(it.exId)?.part).filter(Boolean))];
+      const newSession = {
+        id: 's_' + Date.now(), date: new Date().toISOString().slice(0, 10),
+        parts: parts.length ? parts : ['综合'], note: `跟练计划：${plan.title}`,
+        items: plan.items.map((it, idx) => ({
+          id: `i_plan_${Date.now()}_${idx}`, exId: it.exId, brandName: it.brandName,
+          sets: Array.from({ length: it.sets }, () => ({ type: '1', weight: it.weight, unit: 'kg', unilateral: false, baseWeight: 0, reps: it.reps, rpe: '适中', done: false })),
+        })),
+      };
+      state.sessions.unshift(newSession);
+      activeSessionId = newSession.id;
+      saveState(); switchView('workout'); showToast(`已导入计划「${plan.title}」，开始训练吧！`);
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2200);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      switchView('workout');
+    });
+  </script>
+</body>
+</html>
