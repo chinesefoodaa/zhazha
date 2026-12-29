@@ -1034,6 +1034,7 @@
 
     // ==================== 视图 1：训练记录 ====================
     function renderWorkoutView() {
+      updateDeleteCurrentSessionButton();
       const tabsEl = document.getElementById('sessionTabs');
       tabsEl.innerHTML = state.sessions.map(s => {
         const active = s.id === activeSessionId;
