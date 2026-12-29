@@ -797,6 +797,118 @@
       };
     }
 
+    function getExerciseCatalogTarget(exercise, brand) {
+      const sourceName = String(exercise?.name || '').replace(/\s/g, '');
+      const sourceBrand = String(brand?.name || '').trim();
+      const brandKey = sourceBrand.toLowerCase();
+      const move = (name, brandName = sourceBrand) => ({ name, brandName });
+
+      if (sourceName === '器械平推' && brandKey === 'vita') return move('器械坐姿平推', 'Vita');
+      if (sourceName === '高位下拉') {
+        return brandKey === 'dhz' ? move('绳索下拉—正宽', 'DHZ') : move('绳索高位下拉');
+      }
+      if (sourceName === '坐姿划船' && brandKey === 'dhz') return move('绳索划船', 'DHZ');
+      if (sourceName === '蝴蝶机—反' && brandKey === 'dhz') return move('反向蝴蝶机', 'DHZ');
+      if (sourceName === '器械/史密斯推肩') {
+        return brandKey === '史密斯' ? move('史密斯坐姿推肩', '史密斯') : move('器械推肩');
+      }
+      if (sourceName === '器械推肩' && brandKey === 'nautilus') return move('器械推肩', 'Nautilus');
+      if (sourceName === '坐姿哑铃弯举') return move('坐姿哑铃弯举—正');
+      if (sourceName === '悬垂举腿/磕头') return move('悬垂举腿');
+      return move(String(exercise?.name || '未命名动作').trim());
+    }
+
+    function migrateExerciseCatalog(targetState) {
+      const before = JSON.stringify({
+        exercises: targetState.exercises,
+        sessions: targetState.sessions,
+        plans: targetState.plans || null
+      });
+      const exerciseKey = (part, name) => `${part || '综合'}\u0000${name}`;
+      const sourceKey = (id, brandName) => `${id}\u0000${String(brandName || '').trim().toLowerCase()}`;
+      const candidates = new Map();
+      const groups = new Map();
+      const exerciseRefs = new Map();
+      const fallbackRefs = new Map();
+      const usedIds = new Set();
+      let generatedId = 0;
+
+      (targetState.exercises || []).forEach(exercise => {
+        const brands = Array.isArray(exercise.brands) && exercise.brands.length ? exercise.brands : [null];
+        brands.forEach(brand => {
+          const target = getExerciseCatalogTarget(exercise, brand);
+          const key = exerciseKey(exercise.part, target.name);
+          if (exercise.name === target.name && !candidates.has(key)) candidates.set(key, exercise);
+        });
+      });
+
+      (targetState.exercises || []).forEach(exercise => {
+        const brands = Array.isArray(exercise.brands) && exercise.brands.length ? exercise.brands : [null];
+        brands.forEach(brand => {
+          const target = getExerciseCatalogTarget(exercise, brand);
+          const key = exerciseKey(exercise.part, target.name);
+          let grouped = groups.get(key);
+          if (!grouped) {
+            const candidate = candidates.get(key);
+            let id = candidate?.id || exercise.id;
+            while (usedIds.has(id)) id = `${exercise.id || 'exercise'}_merged_${++generatedId}`;
+            usedIds.add(id);
+            grouped = {
+              ...(candidate || exercise),
+              id,
+              name: target.name,
+              brands: []
+            };
+            groups.set(key, grouped);
+          }
+
+          let finalBrandName = target.brandName;
+          if (brand) {
+            const existingIndex = grouped.brands.findIndex(item =>
+              String(item.name || '').trim().toLowerCase() === String(target.brandName || brand.name).trim().toLowerCase()
+            );
+            if (existingIndex < 0) {
+              grouped.brands.push({ ...brand, name: target.brandName || brand.name });
+            } else {
+              const existing = grouped.brands[existingIndex];
+              grouped.brands[existingIndex] = {
+                ...existing,
+                ...brand,
+                name: existing.name || target.brandName || brand.name,
+                customImage: brand.customImage || existing.customImage || null
+              };
+            }
+            finalBrandName = grouped.brands.find(item =>
+              String(item.name || '').trim().toLowerCase() === String(target.brandName || brand.name).trim().toLowerCase()
+            )?.name || target.brandName || brand.name;
+          }
+
+          const ref = { exId: grouped.id, brandName: finalBrandName };
+          if (brand) exerciseRefs.set(sourceKey(exercise.id, brand.name), ref);
+          if (!fallbackRefs.has(exercise.id)) fallbackRefs.set(exercise.id, ref);
+        });
+      });
+
+      const remapItems = items => {
+        (items || []).forEach(item => {
+          const ref = exerciseRefs.get(sourceKey(item.exId, item.brandName)) || fallbackRefs.get(item.exId);
+          if (!ref) return;
+          item.exId = ref.exId;
+          if (item.brandName && ref.brandName) item.brandName = ref.brandName;
+        });
+      };
+
+      (targetState.sessions || []).forEach(session => remapItems(session.items));
+      (targetState.plans || []).forEach(plan => remapItems(plan.items));
+      targetState.exercises = [...groups.values()];
+
+      return before !== JSON.stringify({
+        exercises: targetState.exercises,
+        sessions: targetState.sessions,
+        plans: targetState.plans || null
+      });
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -815,6 +927,7 @@
     }
 
     let state = loadState();
+    if (migrateExerciseCatalog(state)) saveState();
     let currentView = 'workout';
     let activeSessionId = state.sessions[0]?.id || null;
     let modalPartFilter = '全部';
@@ -1355,9 +1468,11 @@
             });
             state.sessions = newSessions;
             activeSessionId = newSessions[0]?.id || null;
+            migrateExerciseCatalog(state);
             saveState(); switchView('workout'); showToast(`成功导入 ${newSessions.length} 天完整训练记录！`);
           } else if (raw.exercises && raw.sessions) {
             state = raw; activeSessionId = state.sessions[0]?.id || null;
+            migrateExerciseCatalog(state);
             saveState(); switchView('workout'); showToast('已恢复新版备份');
           }
         } catch (err) { showToast('备份文件解析失败'); }
@@ -1368,13 +1483,18 @@
     function openResetConfirm() { document.getElementById('resetConfirmModal').classList.remove('hidden'); }
     function openSettingsModal() { document.getElementById('settingsModal').classList.remove('hidden'); }
     function confirmResetDemoData() {
-      state = createDefaultData(); activeSessionId = state.sessions[0].id;
+      state = createDefaultData();
+      migrateExerciseCatalog(state);
+      activeSessionId = state.sessions[0].id;
       saveState(); closeModal('resetConfirmModal'); switchView('workout'); showToast('已恢复默认演示数据');
     }
 
     // ==================== 视图 4：云端训练计划 ====================
     function ensureDefaultPlans() {
       if (!state.plans) {
+        const straightWidePulldown = state.exercises.find(exercise =>
+          exercise.name === '绳索下拉—正宽' && exercise.brands.some(brand => brand.name.toLowerCase() === 'dhz')
+        );
         state.plans = [
           {
             id: 'p_1', title: '胸肩强化计划（第一周）', coach: '张教练', student: '学员 · 小林',
@@ -1389,7 +1509,7 @@
             id: 'p_2', title: '背部宽度 & 手臂泵感', coach: '张教练', student: '学员 · 小林',
             note: '高位下拉顶峰停顿 1 秒', assignedDate: '2026-12-28',
             items: [
-              { exId: 'ex_lat_pulldown', brandName: 'DHZ', sets: 4, reps: 10, weight: 44 },
+              { exId: straightWidePulldown?.id || 'ex_lat_pulldown', brandName: 'DHZ', sets: 4, reps: 10, weight: 44 },
               { exId: 'ex_row', brandName: 'Hammer', sets: 4, reps: 10, weight: 40 },
               { exId: 'ex_tricep_pushdown', brandName: 'Mmart', sets: 4, reps: 15, weight: 35 },
             ],
