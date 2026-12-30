@@ -3,16 +3,18 @@
 The site remains hosted on GitHub Pages. Supabase provides email/password
 authentication and cloud storage for coach-created workout plans, assignments,
 coach/member matches, and a shared copy of matched members' training logs.
-Training logs remain in each browser's local storage as the source of truth.
+The original page and the v2 preview use the same Supabase project and plan
+tables. Workout logs remain in each browser's local storage as the source of
+truth.
 
 ## Configure Supabase
 
 1. Create a Supabase project.
-2. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql).
-   When updating an existing project, run the updated schema in SQL Editor
-   before using the new coach/member features. It adds the match, per-set
-   result, and shared training-log tables/columns and links existing members
-   to the coach who most recently assigned them a plan.
+2. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql) for a
+   new project. For an existing project that already has schema version 1,
+   run [`supabase/migrations/002_exercise_catalog_fields.sql`](supabase/migrations/002_exercise_catalog_fields.sql)
+   before creating plans from the v2 preview. It adds separate exercise
+   catalog ID and equipment brand columns to plan items.
 3. In **Authentication → URL Configuration**, set the Site URL to
    `https://chinesefoodaa.github.io/zhazha/` and add that URL to the redirect
    allow list.
@@ -33,14 +35,14 @@ Training logs remain in each browser's local storage as the source of truth.
 
 ## Apply the schema to Supabase
 
-For an existing project, rerun the updated `supabase/schema.sql` before using
-the new coach/member features:
+For an existing project that already has schema version 1, apply the targeted
+exercise catalog migration:
 
 1. Sign in to the Supabase Dashboard and select the project used by the site.
 2. Open **SQL Editor**, choose **New query**, then open this repository's
-    `supabase/schema.sql` and copy the entire file into the query editor.
-3. Click **Run** and wait for Supabase to report that the query succeeded. Run
-    the complete file, not just the newly added statements.
+    `supabase/migrations/002_exercise_catalog_fields.sql` and copy the file
+    into the query editor.
+3. Click **Run** and wait for Supabase to report that the query succeeded.
 4. Confirm the new objects exist with:
 
     ```sql
@@ -53,19 +55,23 @@ the new coach/member features:
     select column_name
     from information_schema.columns
     where table_schema = 'public'
-      and table_name = 'plan_item_completions'
-      and column_name = 'performed_sets';
+      and table_name = 'workout_plan_items'
+      and column_name in ('exercise_id', 'brand_name')
+    order by column_name;
 
     select version, applied_at
     from public.app_schema_migrations
-    where version = 1;
+    where version in (1, 2)
+    order by version;
     ```
 
 The schema creates the coach/member matching, private-note, and shared
-training-log tables, adds per-set results, refreshes row-level security
-policies, and links existing members to the coach who most recently assigned
-them a plan. It does not erase workout plans or training records. It is safe to
-rerun: the legacy-member backfill is recorded once in `app_schema_migrations`.
+training-log tables, adds per-set results and structured exercise ID/brand
+fields for plan items, refreshes row-level security policies, and links
+existing members to the coach who most recently assigned them a plan. It does
+not erase workout plans or training records. It is safe to rerun: the legacy
+member backfill and schema versions are recorded once in
+`app_schema_migrations`.
 
 ## Set up the coach account
 

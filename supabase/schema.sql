@@ -31,7 +31,9 @@ create table if not exists public.workout_plan_items (
   id uuid primary key default gen_random_uuid(),
   plan_id uuid not null references public.workout_plans (id) on delete cascade,
   day_label text not null default '',
+  exercise_id text,
   exercise_name text not null check (length(btrim(exercise_name)) > 0),
+  brand_name text not null default '',
   muscle text not null default '',
   sets integer not null check (sets > 0),
   reps integer not null check (reps > 0),
@@ -40,6 +42,15 @@ create table if not exists public.workout_plan_items (
   position integer not null default 0,
   created_at timestamptz not null default now()
 );
+
+alter table public.workout_plan_items
+  add column if not exists exercise_id text,
+  add column if not exists brand_name text not null default '';
+
+comment on column public.workout_plan_items.exercise_id is
+  'Stable exercise catalog ID from the app; no foreign key because the catalog is client-defined.';
+comment on column public.workout_plan_items.brand_name is
+  'Selected equipment brand/model, stored separately from the exercise name.';
 
 create table if not exists public.plan_assignments (
   id uuid primary key default gen_random_uuid(),
@@ -106,6 +117,10 @@ begin
   end if;
 end;
 $$;
+
+insert into public.app_schema_migrations (version)
+values (2)
+on conflict (version) do nothing;
 
 create index if not exists workout_plans_created_by_idx
   on public.workout_plans (created_by, created_at desc);
