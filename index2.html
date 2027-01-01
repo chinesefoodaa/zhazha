@@ -1539,6 +1539,7 @@
         id: 'ex_' + Date.now(), name, part, icon: guessIconKey(name, part),
         brands: [{ name: brand, unit: 'kg', unilateral: false, baseWeight: 0, lastWeight: 20, lastReps: 10, lastSets: 4, customImage: null }],
       });
+      libraryPartFilter = part;
       saveState(); closeModal('newExerciseModal'); renderLibraryView(); showToast(`已新增「${name}」`);
     }
 
